@@ -1,0 +1,522 @@
+import { UI_TEXT, MODULES, QUIZZES, EXTRA_QUIZZES, MODEL_NOTES, GUIDED_EXPERIMENTS, PRESETS, WORKED_EXAMPLES, COMMON_MISTAKES } from "./data.js";
+import { Electro3DEngine } from "./scenes.js";
+import { renderModuleChart } from "./charts.js";
+import { renderToolsView } from "./tools.js";
+import { renderTransientView } from "./transient.js";
+import { renderInstrumentsView } from "./instruments.js";
+import { renderTroubleshootingView } from "./troubleshooting.js";
+
+const STORAGE_KEY = "electro3d_lab_state_v2";
+const saved = (() => {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
+  catch { return {}; }
+})();
+
+let lang = saved.lang === "fr" ? "fr" : "en";
+let theme = saved.theme === "light" ? "light" : "dark";
+document.documentElement.setAttribute("data-theme", theme);
+const SPEED_STEPS = [0.5, 1, 2, 4];
+let speedIdx = 1;
+let filterLevel = "all";
+let searchQuery = "";
+let favsOnly = false;
+let activeView = "lab";
+let isPaused = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || false;
+let activeModuleId = MODULES.some((m) => m.id === saved.lastModule) ? saved.lastModule : MODULES[0].id;
+const favorites = new Set(Array.isArray(saved.favorites) ? saved.favorites : []);
+const completedQuizzes = new Set(Array.isArray(saved.completedQuizzes) ? saved.completedQuizzes : []);
+
+const activeModeByModule = {
+  kirchhoff: "kcl",
+  series_parallel: "series"
+};
+
+const paramState = {};
+MODULES.forEach((m) => {
+  paramState[m.id] = {};
+  m.sliders.forEach((s) => {
+    paramState[m.id][s.key] = s.default;
+  });
+});
+
+function persist() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      lang,
+      theme,
+      lastModule: activeModuleId,
+      favorites: [...favorites],
+      completedQuizzes: [...completedQuizzes]
+    }));
+  } catch {}
+}
+
+const el = (id) => document.getElementById(id);
+
+const engine = new Electro3DEngine(el("three-container"), () => {
+  el("webgl-fallback").hidden = false;
+});
+if (isPaused) engine.setPaused(true);
+
+function getActiveModule() {
+  return MODULES.find((m) => m.id === activeModuleId) || MODULES[0];
+}
+
+function updateProgressUI() {
+  const count = completedQuizzes.size;
+  const total = MODULES.length;
+  el("progress-text").textContent = `${count} / ${total}`;
+  el("progress-fill").style.width = `${(count / total) * 100}%`;
+}
+
+function renderStaticText() {
+  const t = UI_TEXT[lang];
+  el("ui-subtitle").textContent = t.subtitle;
+  el("nav-lab").textContent = t.navLab;
+  el("nav-transient").textContent = lang === "fr" ? "Transitoire" : "Transient";
+  el("nav-instruments").textContent = "Instruments";
+  el("nav-troubleshoot").textContent = lang === "fr" ? "Dépannage" : "Troubleshoot";
+  el("nav-tools").textContent = t.navTools;
+  el("filter-all").textContent = t.all;
+  el("filter-beginner").textContent = t.beginner;
+  el("filter-intermediate").textContent = t.intermediate;
+  el("module-search").placeholder = t.searchPlaceholder;
+  el("ui-favs").textContent = t.favoritesOnly;
+  el("ui-progress-label").textContent = t.progressLabel;
+  el("ui-modules-title").textContent = t.modulesTitle;
+  el("ui-author").innerHTML = t.author;
+  el("ui-orbit-hint").textContent = t.orbitHint;
+  el("ui-reset-cam").textContent = t.resetCam;
+  el("ui-reset-exp").textContent = t.resetExp;
+  el("ui-export").textContent = t.exportCsv;
+  el("theme-toggle").textContent = theme === "dark" ? "☀" : "☾";
+  el("pause-btn").innerHTML = `${isPaused ? "▶" : "⏸"} <span id="ui-pause">${isPaused ? t.resume : t.pause}</span>`;
+  el("tab-controls-btn").textContent = t.tabControls;
+  el("tab-learn-btn").textContent = t.tabLearn;
+  el("tab-quiz-btn").textContent = t.tabQuiz;
+  el("ui-chart-title").textContent = t.chartTitle;
+  el("ui-quiz-title").textContent = t.quizTitle;
+  el("ui-results-title").textContent = t.resultsTitle;
+  el("ui-tip-title").textContent = t.tipTitle;
+  el("ui-summary-title").textContent = t.summaryTitle;
+  el("ui-analogy-title").textContent = t.analogyTitle;
+  el("ui-exp-title").textContent = t.experimentTitle;
+  el("ui-example-title").textContent = t.exampleTitle;
+  el("ui-mistakes-title").textContent = t.mistakesTitle;
+  el("ui-model-title").textContent = t.modelTitle;
+  el("ui-formulas-title").textContent = t.formulasTitle;
+  el("ui-variables-title").textContent = t.variablesTitle;
+
+  el("lang-toggle").innerHTML =
+    lang === "en"
+      ? `<span class="lang-active">EN</span> / <span>FR</span>`
+      : `<span>EN</span> / <span class="lang-active">FR</span>`;
+
+  if (activeView === "tools") {
+    renderToolsView(el("view-tools"), lang, t);
+  } else if (activeView === "transient") {
+    renderTransientView(el("view-transient"), lang);
+  } else if (activeView === "instruments") {
+    const m = getActiveModule();
+    renderInstrumentsView(el("view-instruments"), lang, m, paramState[m.id], m.compute(paramState[m.id], activeModeByModule[m.id] || null), isPaused, togglePause);
+  } else if (activeView === "troubleshoot") {
+    renderTroubleshootingView(el("view-troubleshoot"), lang);
+  }
+}
+
+function renderModuleList() {
+  const list = el("module-list");
+  list.innerHTML = "";
+  const q = searchQuery.trim().toLowerCase();
+
+  const visible = MODULES.filter((m) => {
+    if (filterLevel !== "all" && m.level !== filterLevel) return false;
+    if (favsOnly && !favorites.has(m.id)) return false;
+    if (q) {
+      const hay = `${m.title.en} ${m.title.fr} ${m.formula}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (visible.length === 0) {
+    list.innerHTML = `<p style="font-size:12px;color:#64748b;padding:12px 8px;">${lang === "fr" ? "Aucun module trouvé." : "No matching modules."}</p>`;
+    return;
+  }
+
+  if (!visible.some((m) => m.id === activeModuleId)) {
+    activeModuleId = visible[0].id;
+  }
+
+  visible.forEach((m) => {
+    const btn = document.createElement("button");
+    btn.className = `module-card ${m.id === activeModuleId ? "active" : ""}`;
+    const doneMark = completedQuizzes.has(m.id) ? `<span class="done-dot" title="Quiz completed">●</span>` : "";
+    const favMark = favorites.has(m.id) ? `<span style="color:#f59e0b;">★</span>` : "";
+    btn.innerHTML = `
+      <div class="module-card-top">
+        <span class="module-num">${m.num} ${doneMark} ${favMark}</span>
+        <span class="level-tag ${m.level}">${UI_TEXT[lang][m.level]}</span>
+      </div>
+      <h3>${m.title[lang]}</h3>
+      <div class="module-formula">${m.formula}</div>
+    `;
+    btn.addEventListener("click", () => {
+      activeModuleId = m.id;
+      persist();
+      renderModuleList();
+      renderActiveModule(true);
+    });
+    list.appendChild(btn);
+  });
+}
+
+function renderResultsOnly() {
+  const m = getActiveModule();
+  const mode = activeModeByModule[m.id] || null;
+  const computed = m.compute(paramState[m.id], mode);
+
+  el("readout-strip").innerHTML = computed.readouts
+    .map(
+      (r) => `
+      <div class="readout-chip">
+        <div class="label">${r.label}</div>
+        <div class="value">${r.value}</div>
+      </div>`
+    )
+    .join("");
+
+  el("results-grid").innerHTML = computed.results
+    .map((r) => {
+      const val = typeof r.value === "object" ? r.value[lang] : r.value;
+      return `
+      <div class="result-box ${r.tone}">
+        <div class="r-label">${r.label[lang]}</div>
+        <div class="r-val">${val}</div>
+      </div>`;
+    })
+    .join("");
+
+  renderModuleChart(el("live-chart"), m.id, paramState[m.id], computed);
+  engine.updateState(computed);
+}
+
+function renderActiveModule(reloadScene = false) {
+  const m = getActiveModule();
+  const mode = activeModeByModule[m.id] || null;
+
+  // HUD
+  const badge = el("hud-level");
+  badge.textContent = UI_TEXT[lang][m.level].toUpperCase();
+  badge.className = `level-badge ${m.level}`;
+  el("hud-title").textContent = m.title[lang];
+  el("hud-formula").textContent = m.formula;
+
+  const favBtn = el("hud-fav-btn");
+  const isFav = favorites.has(m.id);
+  favBtn.textContent = isFav ? "★" : "☆";
+  favBtn.classList.toggle("active", isFav);
+
+  // Mode toggle
+  const modeWrap = el("mode-toggle");
+  if (m.modes && m.modes.length > 0) {
+    modeWrap.hidden = false;
+    modeWrap.innerHTML = "";
+    m.modes.forEach((md) => {
+      const b = document.createElement("button");
+      b.className = `mode-btn ${mode === md.id ? "active" : ""}`;
+      b.textContent = md[lang];
+      b.addEventListener("click", () => {
+        activeModeByModule[m.id] = md.id;
+        renderActiveModule(true);
+      });
+      modeWrap.appendChild(b);
+    });
+  } else {
+    modeWrap.hidden = true;
+    modeWrap.innerHTML = "";
+  }
+
+  // Simulation presets
+  const presetWrap = el("presets-row");
+  const modPresets = PRESETS[m.id] || [];
+  if (modPresets.length > 0) {
+    presetWrap.hidden = false;
+    presetWrap.innerHTML = "";
+    modPresets.forEach((pr) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "preset-btn";
+      b.textContent = pr.label[lang];
+      b.addEventListener("click", () => {
+        Object.entries(pr.values).forEach(([k, v]) => {
+          paramState[m.id][k] = v;
+        });
+        renderActiveModule(false);
+      });
+      presetWrap.appendChild(b);
+    });
+  } else {
+    presetWrap.hidden = true;
+    presetWrap.innerHTML = "";
+  }
+
+  // Sliders
+  const slidersWrap = el("sliders-group");
+  slidersWrap.innerHTML = "";
+  m.sliders.forEach((s) => {
+    const val = paramState[m.id][s.key];
+    const div = document.createElement("div");
+    div.className = "slider-item";
+    div.innerHTML = `
+      <div class="slider-header">
+        <span class="slider-label">${s[lang]}</span>
+        <span class="slider-val" id="val-${s.key}">${val} ${s.unit}</span>
+      </div>
+      <input type="range" min="${s.min}" max="${s.max}" step="${s.step}" value="${val}" aria-label="${s[lang]}" />
+    `;
+    const input = div.querySelector("input");
+    input.addEventListener("input", (e) => {
+      const num = parseFloat(e.target.value);
+      paramState[m.id][s.key] = num;
+      div.querySelector(`#val-${s.key}`).textContent = `${num} ${s.unit}`;
+      renderResultsOnly();
+    });
+    slidersWrap.appendChild(div);
+  });
+
+  // Learn tab & tip
+  el("tip-text").textContent = m.tip[lang];
+  el("learn-summary").textContent = m.summary[lang];
+  el("learn-analogy").textContent = m.analogy[lang];
+  el("learn-example").textContent = WORKED_EXAMPLES[m.id]?.[lang] || "";
+  el("learn-mistakes").textContent = COMMON_MISTAKES[m.id]?.[lang] || "";
+  el("learn-model").textContent = MODEL_NOTES[m.id]?.[lang] || "";
+  el("learn-experiment").innerHTML = (GUIDED_EXPERIMENTS[m.id]?.[lang] || [])
+    .map((step) => `<li>${step}</li>`)
+    .join("");
+  el("learn-formulas").innerHTML = m.formulas.map((f) => `<div class="formula-row">${f}</div>`).join("");
+  el("learn-variables").innerHTML = m.variables
+    .map((v) => `<div class="var-row"><span class="var-sym">${v.sym}</span><span>${v[lang]}</span></div>`)
+    .join("");
+
+  // Quiz tab (supports multiple questions per module!)
+  const quizList = [
+    ...(QUIZZES[m.id] ? [QUIZZES[m.id]] : []),
+    ...(EXTRA_QUIZZES[m.id] || [])
+  ];
+  const quizWrap = el("tab-quiz");
+  quizWrap.innerHTML = "";
+  let correctCount = 0;
+  quizList.forEach((quiz, qIdx) => {
+    const card = document.createElement("div");
+    card.className = "learn-card quiz-card";
+    card.innerHTML = `
+      <div class="inspector-heading">${UI_TEXT[lang].quizTitle} • ${qIdx + 1} / ${quizList.length}</div>
+      <p class="quiz-question">${quiz.q[lang]}</p>
+      <div class="quiz-options"></div>
+      <div class="quiz-feedback" hidden></div>
+    `;
+    const optWrap = card.querySelector(".quiz-options");
+    const qFeedback = card.querySelector(".quiz-feedback");
+    quiz.options.forEach((opt) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "quiz-opt";
+      btn.textContent = opt[lang];
+      btn.addEventListener("click", () => {
+        optWrap.querySelectorAll(".quiz-opt").forEach((b) => {
+          b.disabled = true;
+          b.classList.remove("correct", "wrong");
+        });
+        btn.classList.add(opt.ok ? "correct" : "wrong");
+        qFeedback.hidden = false;
+        qFeedback.textContent = (opt.ok ? "✅ " : "❌ ") + quiz.explain[lang];
+        if (opt.ok) {
+          correctCount++;
+          if (correctCount >= 1) {
+            completedQuizzes.add(m.id);
+            persist();
+            updateProgressUI();
+            renderModuleList();
+          }
+        }
+      });
+      optWrap.appendChild(btn);
+    });
+    quizWrap.appendChild(card);
+  });
+
+  const computed = m.compute(paramState[m.id], mode);
+  if (reloadScene) {
+    engine.loadModule(m.id, mode, computed);
+    engine.resetCamera();
+  }
+  renderResultsOnly();
+}
+
+function setView(view) {
+  activeView = view;
+  const isLab = view === "lab";
+  el("view-lab").hidden = !isLab;
+  el("view-transient").hidden = view !== "transient";
+  el("view-instruments").hidden = view !== "instruments";
+  el("view-troubleshoot").hidden = view !== "troubleshoot";
+  el("view-tools").hidden = view !== "tools";
+  el("level-filter").style.visibility = isLab ? "visible" : "hidden";
+  ["lab", "transient", "instruments", "troubleshoot", "tools"].forEach((v) => {
+    el(`nav-${v}`).classList.toggle("active", view === v);
+  });
+  if (isLab) {
+    requestAnimationFrame(() => {
+      engine.resize();
+      renderResultsOnly();
+    });
+  } else if (view === "transient") {
+    renderTransientView(el("view-transient"), lang);
+  } else if (view === "instruments") {
+    const m = getActiveModule();
+    renderInstrumentsView(el("view-instruments"), lang, m, paramState[m.id], m.compute(paramState[m.id], activeModeByModule[m.id] || null), isPaused, togglePause);
+  } else if (view === "troubleshoot") {
+    renderTroubleshootingView(el("view-troubleshoot"), lang);
+  } else {
+    renderToolsView(el("view-tools"), lang, UI_TEXT[lang]);
+  }
+}
+
+function togglePause() {
+  isPaused = !isPaused;
+  engine.setPaused(isPaused);
+  const t = UI_TEXT[lang];
+  el("pause-btn").innerHTML = `${isPaused ? "▶" : "⏸"} <span id="ui-pause">${isPaused ? t.resume : t.pause}</span>`;
+}
+
+function toggleFullscreen() {
+  const panel = el("viewport-panel");
+  if (!document.fullscreenElement) {
+    panel.requestFullscreen?.().catch(() => {});
+  } else {
+    document.exitFullscreen?.().catch(() => {});
+  }
+}
+
+// Event bindings
+el("nav-lab").addEventListener("click", () => setView("lab"));
+el("nav-transient").addEventListener("click", () => setView("transient"));
+el("nav-instruments").addEventListener("click", () => setView("instruments"));
+el("nav-troubleshoot").addEventListener("click", () => setView("troubleshoot"));
+el("nav-tools").addEventListener("click", () => setView("tools"));
+
+el("module-search").addEventListener("input", (e) => {
+  searchQuery = e.target.value;
+  renderModuleList();
+});
+
+el("fav-filter-btn").addEventListener("click", (e) => {
+  favsOnly = !favsOnly;
+  e.currentTarget.classList.toggle("active", favsOnly);
+  e.currentTarget.setAttribute("aria-pressed", String(favsOnly));
+  renderModuleList();
+});
+
+el("hud-fav-btn").addEventListener("click", () => {
+  if (favorites.has(activeModuleId)) favorites.delete(activeModuleId);
+  else favorites.add(activeModuleId);
+  persist();
+  renderModuleList();
+  renderActiveModule(false);
+});
+
+document.querySelectorAll(".filter-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".filter-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    filterLevel = btn.dataset.level;
+    renderModuleList();
+    renderActiveModule(true);
+  });
+});
+
+document.querySelectorAll(".tab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach((b) => {
+      b.classList.remove("active");
+      b.setAttribute("aria-selected", "false");
+    });
+    document.querySelectorAll(".tab-content").forEach((c) => c.classList.remove("active"));
+    btn.classList.add("active");
+    btn.setAttribute("aria-selected", "true");
+    el(`tab-${btn.dataset.tab}`).classList.add("active");
+    if (btn.dataset.tab === "controls") {
+      requestAnimationFrame(() => renderResultsOnly());
+    }
+  });
+});
+
+el("theme-toggle").addEventListener("click", () => {
+  theme = theme === "light" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", theme);
+  el("theme-toggle").textContent = theme === "dark" ? "☀" : "☾";
+  persist();
+});
+
+el("export-csv-btn").addEventListener("click", () => {
+  const m = getActiveModule();
+  const mode = activeModeByModule[m.id] || "";
+  const computed = m.compute(paramState[m.id], mode || null);
+  const rows = [["Parameter/Metric", "Value"]];
+  m.sliders.forEach((s) => rows.push([s.en, `${paramState[m.id][s.key]} ${s.unit}`]));
+  computed.results.forEach((r) => {
+    const val = typeof r.value === "object" ? r.value.en : r.value;
+    rows.push([r.label.en, val]);
+  });
+  const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `electro3d-${m.id}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+el("lang-toggle").addEventListener("click", () => {
+  lang = lang === "en" ? "fr" : "en";
+  persist();
+  renderStaticText();
+  renderModuleList();
+  renderActiveModule(false);
+});
+
+el("reset-exp-btn").addEventListener("click", () => {
+  const m = getActiveModule();
+  m.sliders.forEach((s) => { paramState[m.id][s.key] = s.default; });
+  renderActiveModule(false);
+});
+
+el("speed-btn").addEventListener("click", () => {
+  speedIdx = (speedIdx + 1) % SPEED_STEPS.length;
+  const spd = SPEED_STEPS[speedIdx];
+  engine.setSpeed(spd);
+  el("speed-btn").textContent = `${spd}×`;
+});
+el("pause-btn").addEventListener("click", togglePause);
+el("reset-cam-btn").addEventListener("click", () => engine.resetCamera());
+el("fullscreen-btn").addEventListener("click", toggleFullscreen);
+
+document.addEventListener("fullscreenchange", () => {
+  setTimeout(() => engine.resize(), 120);
+});
+
+window.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || activeView !== "lab") return;
+  if (e.code === "Space") { e.preventDefault(); togglePause(); }
+  else if (e.key.toLowerCase() === "r") engine.resetCamera();
+  else if (e.key.toLowerCase() === "f") toggleFullscreen();
+});
+
+// Initial render
+updateProgressUI();
+renderStaticText();
+renderModuleList();
+renderActiveModule(true);

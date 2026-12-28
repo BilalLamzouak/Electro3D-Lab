@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Electro3D Lab 4.2 — Virtual Electrical Engineering Lab</title>
+  <meta name="description" content="Interactive 3D electrical engineering learning platform with realistic component terminals, real-time simulations, live engineering graphs, guided experiments, quizzes, and validated calculators." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=4.2" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">⚡</div>
+        <div>
+          <h1>Electro3D <span class="accent">Lab</span> <span class="ver-badge">4.2</span></h1>
+          <p class="subtitle" id="ui-subtitle">Interactive 3D Electrical Engineering Lab</p>
+        </div>
+      </div>
+
+      <nav class="primary-nav" aria-label="Main views">
+        <button class="nav-btn active" id="nav-lab" data-view="lab" type="button">3D Lab</button>
+        <button class="nav-btn" id="nav-transient" data-view="transient" type="button">Transient</button>
+        <button class="nav-btn" id="nav-instruments" data-view="instruments" type="button">Instruments</button>
+        <button class="nav-btn" id="nav-troubleshoot" data-view="troubleshoot" type="button">Troubleshoot</button>
+        <button class="nav-btn" id="nav-tools" data-view="tools" type="button">Tools</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <div class="level-filter" id="level-filter" role="group" aria-label="Difficulty filter">
+          <button class="filter-btn active" data-level="all" id="filter-all" type="button">All</button>
+          <button class="filter-btn" data-level="beginner" id="filter-beginner" type="button">Beginner</button>
+          <button class="filter-btn" data-level="intermediate" id="filter-intermediate" type="button">Intermediate</button>
+        </div>
+        <button class="icon-btn" id="theme-toggle" type="button" title="Toggle Light / Dark theme" aria-label="Toggle theme">☾</button>
+        <button class="lang-btn" id="lang-toggle" type="button" title="Switch language" aria-label="Switch language">
+          <span class="lang-active">EN</span> / <span>FR</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: 3D LAB WORKSPACE -->
+    <main class="workspace" id="view-lab">
+      <!-- Left Sidebar -->
+      <aside class="sidebar" aria-label="Electrical laws navigation">
+        <div class="sidebar-controls">
+          <input type="search" id="module-search" class="search-input" placeholder="Search laws..." aria-label="Search modules" />
+          <div class="sidebar-meta">
+            <span class="sidebar-title" id="ui-modules-title">FUNDAMENTAL LAWS</span>
+            <button class="fav-filter-btn" id="fav-filter-btn" type="button" aria-pressed="false" title="Show favorites only">★ <span id="ui-favs">Favorites</span></button>
+          </div>
+          <div class="progress-wrap" aria-label="Quiz progress">
+            <div class="progress-label-row">
+              <span id="ui-progress-label">Progress</span>
+              <span id="progress-text" class="mono">0 / 18</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+          </div>
+        </div>
+
+        <nav class="module-list" id="module-list"></nav>
+
+        <div class="sidebar-footer">
+          <div class="wire-legend" aria-label="Wire color convention">
+            <span class="legend-item"><i class="dot red"></i>DC+</span>
+            <span class="legend-item"><i class="dot blue"></i>DC−</span>
+            <span class="legend-item"><i class="dot green"></i>Branch</span>
+            <span class="legend-item"><i class="dot amber"></i>L2</span>
+          </div>
+          <p id="ui-author">Built by <strong>Bilal Lamzaouak</strong></p>
+          <p class="hint" id="ui-orbit-hint">Drag: rotate • Scroll: zoom • R: reset • Space: pause</p>
+        </div>
+      </aside>
+
+      <!-- Center: 3D Viewport -->
+      <section class="viewport-panel" id="viewport-panel">
+        <div id="three-container" class="three-container"></div>
+
+        <div class="viewport-hud-top">
+          <div class="hud-badge-group">
+            <div class="hud-badge-meta">
+              <span class="level-badge" id="hud-level">BEGINNER</span>
+              <button class="hud-fav-btn" id="hud-fav-btn" type="button" aria-label="Toggle favorite" title="Save to favorites">☆</button>
+            </div>
+            <h2 id="hud-title">Ohm's Law</h2>
+          </div>
+          <div class="formula-pill" id="hud-formula">V = R × I</div>
+        </div>
+
+        <div class="viewport-hud-bottom">
+          <div class="readout-strip" id="readout-strip"></div>
+          <div class="hud-controls">
+            <button class="hud-btn" id="speed-btn" type="button" title="Simulation speed">1×</button>
+            <button class="hud-btn" id="pause-btn" type="button" title="Pause / Resume animation (Space)">⏸ <span id="ui-pause">Pause</span></button>
+            <button class="hud-btn" id="reset-cam-btn" type="button" title="Reset 3D camera (R)">↺ <span id="ui-reset-cam">Reset View</span></button>
+            <button class="hud-btn" id="fullscreen-btn" type="button" title="Fullscreen viewport (F)" aria-label="Toggle fullscreen">⛶</button>
+          </div>
+        </div>
+
+        <div class="webgl-fallback" id="webgl-fallback" hidden>
+          <h3>3D Preview Unavailable</h3>
+          <p>Your browser could not initialize WebGL. All calculators, live graphs, lessons, and quizzes remain fully functional.</p>
+        </div>
+      </section>
+
+      <!-- Right Panel: Lab Controls, Graph, Learn & Quiz -->
+      <aside class="inspector" aria-label="Simulation inspector">
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" role="tab" aria-selected="true" data-tab="controls" id="tab-controls-btn" type="button">Lab &amp; Graph</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="learn" id="tab-learn-btn" type="button">Learn</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="quiz" id="tab-quiz-btn" type="button">Quiz</button>
+        </div>
+
+        <!-- Tab 1: Sliders, Presets, Live Results & Live Canvas Chart -->
+        <div class="tab-content active" id="tab-controls" role="tabpanel">
+          <div class="mode-toggle" id="mode-toggle" hidden></div>
+          <div class="presets-row" id="presets-row" hidden></div>
+          <div class="sliders-group" id="sliders-group"></div>
+
+          <div class="action-row">
+            <button class="ghost-btn" id="export-csv-btn" type="button">↓ <span id="ui-export">Export CSV</span></button>
+            <button class="ghost-btn" id="reset-exp-btn" type="button">↺ <span id="ui-reset-exp">Reset Values</span></button>
+          </div>
+
+          <div class="section-divider"></div>
+          <div class="inspector-heading" id="ui-results-title">LIVE MEASUREMENTS</div>
+          <div class="results-grid" id="results-grid"></div>
+
+          <div class="chart-card">
+            <div class="inspector-heading" id="ui-chart-title">LIVE ENGINEERING GRAPH</div>
+            <canvas id="live-chart" class="live-chart" width="320" height="160" aria-label="Live electrical graph"></canvas>
+          </div>
+
+          <div class="tip-card" id="tip-card">
+            <div class="tip-title" id="ui-tip-title">Practical Note</div>
+            <p id="tip-text"></p>
+          </div>
+        </div>
+
+        <!-- Tab 2: Concept Explanation, Analogy, Model Assumptions & Guided Lab -->
+        <div class="tab-content" id="tab-learn" role="tabpanel">
+          <div class="learn-card">
+            <div class="inspector-heading" id="ui-summary-title">CONCEPT &amp; PHYSICS</div>
+            <p id="learn-summary"></p>
+          </div>
+
+          <div class="learn-card analogy">
+            <div class="inspector-heading" id="ui-analogy-title">INTUITIVE ANALOGY</div>
+            <p id="learn-analogy"></p>
+          </div>
+
+          <div class="learn-card experiment">
+            <div class="inspector-heading" id="ui-exp-title">GUIDED EXPERIMENT</div>
+            <ol class="exp-steps" id="learn-experiment"></ol>
+          </div>
+
+          <div class="learn-card">
+            <div class="inspector-heading" id="ui-formulas-title">KEY FORMULAS</div>
+            <div class="formulas-list" id="learn-formulas"></div>
+          </div>
+
+          <div class="learn-card">
+            <div class="inspector-heading" id="ui-variables-title">VARIABLES &amp; SI UNITS</div>
+            <div class="variables-list" id="learn-variables"></div>
+          </div>
+
+          <div class="learn-card">
+            <div class="inspector-heading" id="ui-example-title">WORKED EXAMPLE</div>
+            <p class="mono" style="font-size:11.5px;line-height:1.55;" id="learn-example"></p>
+          </div>
+
+          <div class="learn-card assumption">
+            <div class="inspector-heading" id="ui-mistakes-title">COMMON MISTAKES</div>
+            <p id="learn-mistakes"></p>
+          </div>
+
+          <div class="learn-card assumption">
+            <div class="inspector-heading" id="ui-model-title">MODEL ASSUMPTIONS</div>
+            <p id="learn-model"></p>
+          </div>
+        </div>
+
+        <!-- Tab 3: Interactive Quiz -->
+        <div class="tab-content" id="tab-quiz" role="tabpanel">
+          <div class="learn-card quiz-card">
+            <div class="inspector-heading" id="ui-quiz-title">QUICK CHECK</div>
+            <p class="quiz-question" id="quiz-question"></p>
+            <div class="quiz-options" id="quiz-options"></div>
+            <div class="quiz-feedback" id="quiz-feedback" hidden></div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- VIEW 2: TRANSIENT LAB -->
+    <main class="tools-view" id="view-transient" hidden></main>
+
+    <!-- VIEW 3: VIRTUAL INSTRUMENTS -->
+    <main class="tools-view" id="view-instruments" hidden></main>
+
+    <!-- VIEW 4: TROUBLESHOOTING LAB -->
+    <main class="tools-view" id="view-troubleshoot" hidden></main>
+
+    <!-- VIEW 5: ENGINEERING CALCULATORS -->
+    <main class="tools-view" id="view-tools" hidden></main>
+  </div>
+
+  <script type="module" src="js/app.js?v=4.2"></script>
+</body>
+</html>
