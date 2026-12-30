@@ -3,35 +3,45 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Electro3D Lab 4.2 — Virtual Electrical Engineering Lab</title>
+  <title>Electro3D Lab 20.0 — Virtual Electrical Engineering Lab</title>
   <meta name="description" content="Interactive 3D electrical engineering learning platform with realistic component terminals, real-time simulations, live engineering graphs, guided experiments, quizzes, and validated calculators." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=4.2" />
+  <link href="vendor/fonts/fonts.css" rel="stylesheet" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0b1120" />
+  <link rel="icon" href="assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="assets/icon-192.png" />
+  <link rel="stylesheet" href="css/style.css?v=20.0" />
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        "three": "./vendor/three.module.js",
+        "three/addons/": "./vendor/addons/"
       }
     }
   </script>
 </head>
 <body>
+  <a class="skip-link" id="skip-link" href="#live-chart">Skip to controls</a>
   <div class="app-shell">
     <!-- Top Navigation Bar -->
     <header class="topbar">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">⚡</div>
         <div>
-          <h1>Electro3D <span class="accent">Lab</span> <span class="ver-badge">4.2</span></h1>
+          <h1>Electro3D <span class="accent">Lab</span> <span class="ver-badge">20.0</span></h1>
           <p class="subtitle" id="ui-subtitle">Interactive 3D Electrical Engineering Lab</p>
         </div>
       </div>
 
       <nav class="primary-nav" aria-label="Main views">
         <button class="nav-btn active" id="nav-lab" data-view="lab" type="button">3D Lab</button>
+        <button class="nav-btn" id="nav-lessons" data-view="lessons" type="button">Advanced</button>
+        <button class="nav-btn" id="nav-practice" data-view="practice" type="button">Practice</button>
+        <button class="nav-btn" id="nav-plc" data-view="plc" type="button">PLC</button>
+        <button class="nav-btn" id="nav-grafcet" data-view="grafcet" type="button">Grafcet</button>
+        <button class="nav-btn" id="nav-iiot" data-view="iiot" type="button">IIoT</button>
+        <button class="nav-btn" id="nav-exam" data-view="exam" type="button">Exam</button>
+        <button class="nav-btn" id="nav-builder" data-view="builder" type="button">Builder</button>
         <button class="nav-btn" id="nav-transient" data-view="transient" type="button">Transient</button>
         <button class="nav-btn" id="nav-instruments" data-view="instruments" type="button">Instruments</button>
         <button class="nav-btn" id="nav-troubleshoot" data-view="troubleshoot" type="button">Troubleshoot</button>
@@ -44,9 +54,13 @@
           <button class="filter-btn" data-level="beginner" id="filter-beginner" type="button">Beginner</button>
           <button class="filter-btn" data-level="intermediate" id="filter-intermediate" type="button">Intermediate</button>
         </div>
+        <button class="lang-btn" id="save-project-btn" type="button">Save</button>
+        <button class="lang-btn" id="open-project-btn" type="button">Open</button>
+        <input type="file" id="project-file" accept=".json,application/json" hidden />
+        <button class="icon-btn" id="glossary-btn" type="button" title="Glossary" aria-label="Glossary">📖</button>
         <button class="icon-btn" id="theme-toggle" type="button" title="Toggle Light / Dark theme" aria-label="Toggle theme">☾</button>
         <button class="lang-btn" id="lang-toggle" type="button" title="Switch language" aria-label="Switch language">
-          <span class="lang-active">EN</span> / <span>FR</span>
+          <span class="lang-active">EN</span> / <span>FR</span> / <span>ع</span>
         </button>
       </div>
     </header>
@@ -132,6 +146,7 @@
           <div class="action-row">
             <button class="ghost-btn" id="export-csv-btn" type="button">↓ <span id="ui-export">Export CSV</span></button>
             <button class="ghost-btn" id="reset-exp-btn" type="button">↺ <span id="ui-reset-exp">Reset Values</span></button>
+            <button class="ghost-btn" id="report-btn" type="button">PDF Report</button>
           </div>
 
           <div class="section-divider"></div>
@@ -142,6 +157,11 @@
             <div class="inspector-heading" id="ui-chart-title">LIVE ENGINEERING GRAPH</div>
             <canvas id="live-chart" class="live-chart" width="320" height="160" aria-label="Live electrical graph"></canvas>
           </div>
+
+          <details class="explain-card" id="explain-card">
+            <summary id="ui-explain-title">Explain this result</summary>
+            <ol id="explain-steps"></ol>
+          </details>
 
           <div class="tip-card" id="tip-card">
             <div class="tip-title" id="ui-tip-title">Practical Note</div>
@@ -204,6 +224,15 @@
       </aside>
     </main>
 
+    <!-- CIRCUIT BUILDER -->
+    <main class="tools-view" id="view-lessons" hidden></main>
+    <main class="tools-view" id="view-practice" hidden></main>
+    <main class="tools-view" id="view-plc" hidden></main>
+    <main class="tools-view" id="view-grafcet" hidden></main>
+    <main class="tools-view" id="view-iiot" hidden></main>
+    <main class="tools-view" id="view-exam" hidden></main>
+    <main class="tools-view" id="view-builder" hidden></main>
+
     <!-- VIEW 2: TRANSIENT LAB -->
     <main class="tools-view" id="view-transient" hidden></main>
 
@@ -217,6 +246,7 @@
     <main class="tools-view" id="view-tools" hidden></main>
   </div>
 
-  <script type="module" src="js/app.js?v=4.2"></script>
+  <script type="module" src="js/app.js?v=20.0"></script>
+  <script>if ("serviceWorker" in navigator && location.protocol !== "file:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>

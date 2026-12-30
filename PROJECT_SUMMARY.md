@@ -1,23 +1,8 @@
-# Electro3D Lab 4.2 — Project Summary
+# Electro3D Lab 20.0: Project Summary
 
-> **Interactive 3D Virtual Electrical Engineering Laboratory**  
-> Built by **Bilal Lamzaouak**
+Feature overview, setup and limitations are in the [README](README.md). This file lists the 3D modules and calculators.
 
----
-
-## 1. Overview
-
-**Electro3D Lab 4.2** is a zero-build, web-based interactive 3D electrical engineering platform built with **Three.js (PBR)**, **HTML5**, **CSS3**, **native Canvas graphs**, a **Modified Nodal Analysis (MNA)** solver, and **JavaScript (ES Modules)**.
-
-- **Languages:** Bilingual (**English** default / **French** toggle)
-- **Themes:** **Dark Mode** primary + complete **Light Engineering Mode** (`☾ / ☀`, persisted in `localStorage`)
-- **Automated Validation:** `node tests/validate.mjs` (**7 / 7 PASS**)
-- **Deployment:** Zero-build, ready for **GitHub Pages**
-- **License:** MIT (`© 2026 Bilal Lamzaouak`)
-
----
-
-## 2. Included 3D Modules (18 Interactive Experiments)
+## Included 3D Modules (18 Interactive Experiments)
 
 | # | Module | Level | Main Formula | 3D Visualization |
 |---|---|---|---|---|
@@ -40,17 +25,7 @@
 | 17 | **Star–Delta Starter (Y–Δ)** | Intermediate | `I_Δ = 3 × I_Y` | Three-phase winding toggle showing Star start vs Delta run |
 | 18 | **Solar PV & MPPT** | Beginner | `P_max = V_mp × I_mp` | Irradiance-responsive solar panel & live I–V / P–V curve |
 
----
-
-## 3. Additional Laboratory Workspaces
-
-- **Transient Lab (`js/transient.js`)**: RC Charge, RC Discharge, RL Step, and Series RLC RK4 transient simulations.
-- **Virtual Instruments (`js/instruments.js`)**: Digital Multimeter (`V`, `I`, `Ω`) & Virtual Oscilloscope (`CH1: V(t)`, `CH2: I(t)`, timebase & gain).
-- **Troubleshooting Lab (`js/troubleshooting.js`)**: 4 bilingual fault diagnosis scenarios with readings, hints & quiz.
-
----
-
-## 4. Engineering Tools (`Tools` View — 10 Validated Calculators)
+## Engineering Tools (`Tools` View — 10 Validated Calculators)
 
 1. **Cable Voltage Drop (`ΔV`)** — Single/Three-phase, Copper/Aluminum, IEC `%` check
 2. **Power Factor Correction (`Qc`)** — Capacitor bank sizing (`kVAR`) & current reduction
@@ -62,29 +37,3 @@
 8. **AC Impedance (Series RLC)** — `Z`, `X_L`, `X_C`, phase angle `φ`, and resonance frequency `f₀`
 9. **Transformer Turns Ratio** — `V₂`, `I₂`, turns ratio `a`, and step-up/step-down detection
 10. **Motor Efficiency & Torque** — `P_in`, `P_out`, efficiency `η`, and shaft torque (`N·m`)
-
----
-
-## 5. Run Locally, Test & Deploy
-
-```bash
-cd electro3d-lab
-node tests/validate.mjs
-python -m http.server 8000
-```
-
-Open `http://localhost:8000` (press `Ctrl + F5` after updates).  
-For **GitHub Pages**, push to a public repository → **Settings → Pages** → select `main` / `(root)` → **Save**.
-
----
-
-## 6. Known Limitations / Roadmap
-
-- Drag-and-drop 2D/3D circuit editor not yet implemented.
-- PDF report generator not yet implemented.
-- Versioned project JSON import/export not yet implemented.
-
----
-
-**Author:** Bilal Lamzaouak  
-**License:** MIT

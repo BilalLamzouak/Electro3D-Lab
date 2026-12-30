@@ -1,0 +1,40 @@
+// Words drawn on canvases (3D labels and graph captions). Symbols and units stay as they are.
+const WORDS = {
+  "V Source": ["Source V", "منبع الجهد"],
+  "R Load": ["Charge R", "الحمل R"],
+  "Load R": ["Charge R", "الحمل R"],
+  "Load R_L": ["Charge R_L", "الحمل R_L"],
+  "kWh Meter": ["Compteur kWh", "عداد kWh"],
+  "Load (W)": ["Charge (W)", "الحمل (W)"],
+  "Node A": ["Nœud A", "العقدة A"],
+  "Node B": ["Nœud B", "العقدة B"],
+  "Voltage V(t)": ["Tension V(t)", "الجهد V(t)"],
+  "Current I(t)": ["Courant I(t)", "التيار I(t)"],
+  "Copper Coil (N)": ["Bobine cuivre (N)", "ملف نحاسي (N)"],
+  "Resistor (R)": ["Résistance (R)", "مقاومة (R)"],
+  "Capacitor (C)": ["Condensateur (C)", "مكثف (C)"],
+  "Primary": ["Primaire", "الابتدائي"],
+  "Secondary": ["Secondaire", "الثانوي"],
+  "Diode (Si 0.7V)": ["Diode (Si 0,7 V)", "ديود (Si 0.7V)"],
+  "AC Input": ["Entrée AC", "دخل متناوب"],
+  "Load R → DC": ["Charge R → DC", "الحمل R ← DC"],
+  "+ DC Out": ["+ Sortie DC", "+ خرج DC"],
+  "− DC Out": ["− Sortie DC", "− خرج DC"],
+  "Filter Cap (C)": ["Cond. filtrage (C)", "مكثف التنعيم (C)"],
+  "Zener (V_z)": ["Zener (V_z)", "زينر (V_z)"],
+  "Delta (Δ) — Full Power": ["Triangle (Δ) — pleine puissance", "مثلث (Δ) — القدرة الكاملة"],
+  "Star (Y) — Soft Start": ["Étoile (Y) — démarrage doux", "نجمة (Y) — إقلاع ناعم"],
+  "PV Array (DC)": ["Champ PV (DC)", "ألواح شمسية (DC)"],
+  "Load (0.1–1.0)": ["Charge (0,1–1,0)", "الحمل (0.1–1.0)"],
+  "V_out (Full-Wave)": ["V_out (double alternance)", "V_out (موجة كاملة)"],
+  "Filtered DC": ["DC filtré", "DC بعد التنعيم"],
+  "Power": ["Puissance", "القدرة"],
+  "Day": ["Jour", "اليوم"],
+  "Month/10": ["Mois/10", "الشهر/10"],
+  "Star I_Y": ["Étoile I_Y", "نجمة I_Y"],
+  "Delta I_Δ": ["Triangle I_Δ", "مثلث I_Δ"],
+  "Active": ["Actif", "الحالي"]
+};
+let lang = "en";
+export const setCanvasLang = (next) => { lang = next; };
+export const tc = (text) => (lang === "en" ? text : WORDS[text]?.[lang === "fr" ? 0 : 1] ?? text);

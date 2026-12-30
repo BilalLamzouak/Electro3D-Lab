@@ -1,4 +1,5 @@
 // Electro3D Lab 3.0 — Interactive Electrical Troubleshooting Lab
+import { localize, tr } from "./i18n/localize.js";
 
 const SCENARIOS = [
   {
@@ -52,7 +53,7 @@ const SCENARIOS = [
       en: "A 400 V 3-phase workshop draws high current and gets billed reactive energy penalties every month.",
       fr: "Un atelier triphasé 400 V consomme un fort courant et subit des pénalités d'énergie réactive."
     },
-    readings: "P = 50 kW  |  Q = 48 kVAR  |  S = 69.3 kVA  |  cos φ = 0.72",
+    readings: "P = 50 kW  |  Q = 48 kVAR  |  S = 69.4 kVA  |  cos φ = 0.72",
     hint: {
       en: "Large inductive loads (motors) produce high reactive power Q.",
       fr: "Les fortes charges inductives (moteurs) génèrent beaucoup de puissance réactive Q."
@@ -90,14 +91,14 @@ const SCENARIOS = [
     }
   }
 ];
+localize(SCENARIOS);
 
 export function renderTroubleshootingView(container, lang) {
-  const isFr = lang === "fr";
   container.innerHTML = `
     <div class="tools-shell">
       <div class="tools-header">
-        <h2>${isFr ? "Laboratoire de dépannage électrique" : "Electrical Troubleshooting Lab"}</h2>
-        <p>${isFr ? "Analysez les symptômes et mesures pour diagnostiquer la panne réelle." : "Analyze symptoms and multimeter readings to diagnose each fault scenario."}</p>
+        <h2>${tr(lang, "Electrical Troubleshooting Lab", "Laboratoire de dépannage électrique")}</h2>
+        <p>${tr(lang, "Analyze symptoms and multimeter readings to diagnose each fault scenario.", "Analysez les symptômes et mesures pour diagnostiquer la panne réelle.")}</p>
       </div>
       <div class="tools-grid" id="ts-grid"></div>
     </div>
@@ -110,7 +111,7 @@ export function renderTroubleshootingView(container, lang) {
     card.innerHTML = `
       <div class="tool-card-head">
         <h3>${sc.title[lang]}</h3>
-        <span class="tool-tag">${isFr ? "DIAG" : "FAULT"}</span>
+        <span class="tool-tag">${tr(lang, "FAULT", "DIAG")}</span>
       </div>
       <p style="font-size:12.5px;line-height:1.5;color:var(--text);">${sc.symptom[lang]}</p>
       <div class="formula-row">${sc.readings}</div>
