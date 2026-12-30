@@ -1,4 +1,5 @@
 // Dedicated Engineering Calculators for Electro3D Lab 2.0
+import { tr } from "./i18n/localize.js";
 
 function copyText(btn, text, copiedLabel) {
   const original = btn.textContent;
@@ -9,7 +10,6 @@ function copyText(btn, text, copiedLabel) {
 }
 
 export function renderToolsView(container, lang, t) {
-  const isFr = lang === "fr";
   container.innerHTML = `
     <div class="tools-shell">
       <div class="tools-header">
@@ -21,29 +21,29 @@ export function renderToolsView(container, lang, t) {
         <!-- 1. Cable Voltage Drop -->
         <section class="tool-card">
           <div class="tool-card-head">
-            <h3>${isFr ? "Chute de tension câble (ΔV)" : "Cable Voltage Drop (ΔV)"}</h3>
+            <h3>${tr(lang, "Cable Voltage Drop (ΔV)", "Chute de tension câble (ΔV)")}</h3>
             <span class="tool-tag">IEC</span>
           </div>
           <div class="tool-form">
-            <label>${isFr ? "Système" : "System"}
+            <label>${tr(lang, "System", "Système")}
               <select id="vd-phase">
-                <option value="1">${isFr ? "Monophasé (230 V)" : "Single-Phase (230 V)"}</option>
-                <option value="3">${isFr ? "Triphasé (400 V)" : "Three-Phase (400 V)"}</option>
+                <option value="1">${tr(lang, "Single-Phase (230 V)", "Monophasé (230 V)")}</option>
+                <option value="3">${tr(lang, "Three-Phase (400 V)", "Triphasé (400 V)")}</option>
               </select>
             </label>
-            <label>${isFr ? "Conducteur" : "Material"}
+            <label>${tr(lang, "Material", "Conducteur")}
               <select id="vd-mat">
-                <option value="0.0172">${isFr ? "Cuivre (ρ = 0.0172)" : "Copper (ρ = 0.0172)"}</option>
-                <option value="0.0282">${isFr ? "Aluminium (ρ = 0.0282)" : "Aluminum (ρ = 0.0282)"}</option>
+                <option value="0.0172">${tr(lang, "Copper (ρ = 0.0172)", "Cuivre (ρ = 0.0172)")}</option>
+                <option value="0.0282">${tr(lang, "Aluminum (ρ = 0.0282)", "Aluminium (ρ = 0.0282)")}</option>
               </select>
             </label>
-            <label>${isFr ? "Longueur (m)" : "Length (m)"}
+            <label>${tr(lang, "Length (m)", "Longueur (m)")}
               <input id="vd-len" type="number" min="1" step="1" value="25" />
             </label>
-            <label>${isFr ? "Courant (A)" : "Current (A)"}
+            <label>${tr(lang, "Current (A)", "Courant (A)")}
               <input id="vd-cur" type="number" min="0.1" step="0.5" value="16" />
             </label>
-            <label>${isFr ? "Section (mm²)" : "Cross-section (mm²)"}
+            <label>${tr(lang, "Cross-section (mm²)", "Section (mm²)")}
               <select id="vd-sec">
                 <option value="1.5">1.5 mm²</option>
                 <option value="2.5" selected>2.5 mm²</option>
@@ -62,17 +62,17 @@ export function renderToolsView(container, lang, t) {
         <!-- 2. Power Factor Correction -->
         <section class="tool-card">
           <div class="tool-card-head">
-            <h3>${isFr ? "Correction facteur de puissance (Qc)" : "Power Factor Correction (Qc)"}</h3>
+            <h3>${tr(lang, "Power Factor Correction (Qc)", "Correction facteur de puissance (Qc)")}</h3>
             <span class="tool-tag">kVAR</span>
           </div>
           <div class="tool-form">
-            <label>${isFr ? "Puissance active P (kW)" : "Active Power P (kW)"}
+            <label>${tr(lang, "Active Power P (kW)", "Puissance active P (kW)")}
               <input id="pf-p" type="number" min="0.1" step="0.5" value="50" />
             </label>
-            <label>${isFr ? "cos φ actuel" : "Current cos φ"}
+            <label>${tr(lang, "Current cos φ", "cos φ actuel")}
               <input id="pf-c1" type="number" min="0.4" max="0.99" step="0.01" value="0.72" />
             </label>
-            <label>${isFr ? "cos φ cible" : "Target cos φ"}
+            <label>${tr(lang, "Target cos φ", "cos φ cible")}
               <input id="pf-c2" type="number" min="0.5" max="1" step="0.01" value="0.95" />
             </label>
           </div>
@@ -83,14 +83,14 @@ export function renderToolsView(container, lang, t) {
         <!-- 3. Ohm's Law Solver -->
         <section class="tool-card">
           <div class="tool-card-head">
-            <h3>${isFr ? "Solveur Loi d'Ohm" : "Ohm's Law & Power Solver"}</h3>
+            <h3>${tr(lang, "Ohm's Law & Power Solver", "Solveur Loi d'Ohm")}</h3>
             <span class="tool-tag">DC</span>
           </div>
           <div class="tool-form">
-            <label>${isFr ? "Tension V (V)" : "Voltage V (V)"}
+            <label>${tr(lang, "Voltage V (V)", "Tension V (V)")}
               <input id="om-v" type="number" min="0" step="0.5" value="24" />
             </label>
-            <label>${isFr ? "Résistance R (Ω)" : "Resistance R (Ω)"}
+            <label>${tr(lang, "Resistance R (Ω)", "Résistance R (Ω)")}
               <input id="om-r" type="number" min="0.1" step="0.5" value="12" />
             </label>
           </div>
@@ -101,7 +101,7 @@ export function renderToolsView(container, lang, t) {
         <!-- 4. Equivalent Resistance -->
         <section class="tool-card">
           <div class="tool-card-head">
-            <h3>${isFr ? "Résistance équivalente (3 R)" : "Equivalent Resistance (3 Resistors)"}</h3>
+            <h3>${tr(lang, "Equivalent Resistance (3 Resistors)", "Résistance équivalente (3 R)")}</h3>
             <span class="tool-tag">Ω</span>
           </div>
           <div class="tool-form">
@@ -116,13 +116,13 @@ export function renderToolsView(container, lang, t) {
         <!-- 5. Three-Phase Power -->
         <section class="tool-card">
           <div class="tool-card-head">
-            <h3>${isFr ? "Puissance Triphasée" : "Three-Phase Power"}</h3>
+            <h3>${tr(lang, "Three-Phase Power", "Puissance Triphasée")}</h3>
             <span class="tool-tag">3Φ</span>
           </div>
           <div class="tool-form">
-            <label>${isFr ? "Tension ligne V_L (V)" : "Line Voltage V_L (V)"} <input id="tp-v" type="number" min="10" step="10" value="400" /></label>
-            <label>${isFr ? "Courant ligne I_L (A)" : "Line Current I_L (A)"} <input id="tp-i" type="number" min="0.1" step="0.5" value="16" /></label>
-            <label>${isFr ? "Facteur cos φ" : "Power Factor cos φ"} <input id="tp-pf" type="number" min="0.3" max="1" step="0.01" value="0.85" /></label>
+            <label>${tr(lang, "Line Voltage V_L (V)", "Tension ligne V_L (V)")} <input id="tp-v" type="number" min="10" step="10" value="400" /></label>
+            <label>${tr(lang, "Line Current I_L (A)", "Courant ligne I_L (A)")} <input id="tp-i" type="number" min="0.1" step="0.5" value="16" /></label>
+            <label>${tr(lang, "Power Factor cos φ", "Facteur cos φ")} <input id="tp-pf" type="number" min="0.3" max="1" step="0.01" value="0.85" /></label>
           </div>
           <div class="tool-output" id="tp-out"></div>
           <button class="tool-copy-btn" id="tp-copy">${t.copyBtn}</button>
@@ -131,13 +131,13 @@ export function renderToolsView(container, lang, t) {
         <!-- 6. RC Time Constant -->
         <section class="tool-card">
           <div class="tool-card-head">
-            <h3>${isFr ? "Constante de temps RC" : "RC Time Constant"}</h3>
+            <h3>${tr(lang, "RC Time Constant", "Constante de temps RC")}</h3>
             <span class="tool-tag">τ</span>
           </div>
           <div class="tool-form">
-            <label>${isFr ? "Résistance R (kΩ)" : "Resistance R (kΩ)"} <input id="rc-r" type="number" min="0.1" step="0.5" value="10" /></label>
-            <label>${isFr ? "Capacité C (µF)" : "Capacitance C (µF)"} <input id="rc-c" type="number" min="1" step="10" value="100" /></label>
-            <label>${isFr ? "Tension V (V)" : "Voltage V (V)"} <input id="rc-v" type="number" min="1" step="1" value="12" /></label>
+            <label>${tr(lang, "Resistance R (kΩ)", "Résistance R (kΩ)")} <input id="rc-r" type="number" min="0.1" step="0.5" value="10" /></label>
+            <label>${tr(lang, "Capacitance C (µF)", "Capacité C (µF)")} <input id="rc-c" type="number" min="1" step="10" value="100" /></label>
+            <label>${tr(lang, "Voltage V (V)", "Tension V (V)")} <input id="rc-v" type="number" min="1" step="1" value="12" /></label>
           </div>
           <div class="tool-output" id="rc-out"></div>
           <button class="tool-copy-btn" id="rc-copy">${t.copyBtn}</button>
@@ -146,14 +146,14 @@ export function renderToolsView(container, lang, t) {
         <!-- 7. Battery Runtime -->
         <section class="tool-card">
           <div class="tool-card-head">
-            <h3>${isFr ? "Autonomie batterie" : "Battery Runtime"}</h3>
+            <h3>${tr(lang, "Battery Runtime", "Autonomie batterie")}</h3>
             <span class="tool-tag">Ah</span>
           </div>
           <div class="tool-form">
-            <label>${isFr ? "Capacité (Ah)" : "Capacity (Ah)"} <input id="bt-ah" type="number" min="0.1" step="1" value="100" /></label>
-            <label>${isFr ? "Tension (V)" : "Voltage (V)"} <input id="bt-v" type="number" min="1" step="1" value="12" /></label>
-            <label>${isFr ? "Charge (W)" : "Load Power (W)"} <input id="bt-w" type="number" min="1" step="5" value="120" /></label>
-            <label>${isFr ? "Rendement (%)" : "Efficiency (%)"} <input id="bt-eff" type="number" min="50" max="100" step="1" value="85" /></label>
+            <label>${tr(lang, "Capacity (Ah)", "Capacité (Ah)")} <input id="bt-ah" type="number" min="0.1" step="1" value="100" /></label>
+            <label>${tr(lang, "Voltage (V)", "Tension (V)")} <input id="bt-v" type="number" min="1" step="1" value="12" /></label>
+            <label>${tr(lang, "Load Power (W)", "Charge (W)")} <input id="bt-w" type="number" min="1" step="5" value="120" /></label>
+            <label>${tr(lang, "Efficiency (%)", "Rendement (%)")} <input id="bt-eff" type="number" min="50" max="100" step="1" value="85" /></label>
           </div>
           <div class="tool-output" id="bt-out"></div>
           <button class="tool-copy-btn" id="bt-copy">${t.copyBtn}</button>
@@ -162,14 +162,14 @@ export function renderToolsView(container, lang, t) {
         <!-- 8. AC Impedance (Series RLC) -->
         <section class="tool-card">
           <div class="tool-card-head">
-            <h3>${isFr ? "Impédance AC (RLC Série)" : "AC Impedance (Series RLC)"}</h3>
+            <h3>${tr(lang, "AC Impedance (Series RLC)", "Impédance AC (RLC Série)")}</h3>
             <span class="tool-tag">Z</span>
           </div>
           <div class="tool-form">
             <label>R (Ω) <input id="rlc-r" type="number" min="0.1" step="1" value="50" /></label>
             <label>L (mH) <input id="rlc-l" type="number" min="0.1" step="1" value="100" /></label>
             <label>C (µF) <input id="rlc-c" type="number" min="0.1" step="1" value="47" /></label>
-            <label>${isFr ? "Fréquence (Hz)" : "Frequency (Hz)"} <input id="rlc-f" type="number" min="1" step="1" value="50" /></label>
+            <label>${tr(lang, "Frequency (Hz)", "Fréquence (Hz)")} <input id="rlc-f" type="number" min="1" step="1" value="50" /></label>
           </div>
           <div class="tool-output" id="rlc-out"></div>
           <button class="tool-copy-btn" id="rlc-copy">${t.copyBtn}</button>
@@ -178,13 +178,13 @@ export function renderToolsView(container, lang, t) {
         <!-- 9. Transformer Turns Ratio -->
         <section class="tool-card">
           <div class="tool-card-head">
-            <h3>${isFr ? "Rapport de transformation" : "Transformer Turns Ratio"}</h3>
+            <h3>${tr(lang, "Transformer Turns Ratio", "Rapport de transformation")}</h3>
             <span class="tool-tag">N₂/N₁</span>
           </div>
           <div class="tool-form">
             <label>V₁ (V) <input id="tr-v1" type="number" min="1" step="1" value="230" /></label>
-            <label>N₁ (${isFr ? "spires" : "turns"}) <input id="tr-n1" type="number" min="1" step="1" value="120" /></label>
-            <label>N₂ (${isFr ? "spires" : "turns"}) <input id="tr-n2" type="number" min="1" step="1" value="60" /></label>
+            <label>N₁ (${tr(lang, "turns", "spires")}) <input id="tr-n1" type="number" min="1" step="1" value="120" /></label>
+            <label>N₂ (${tr(lang, "turns", "spires")}) <input id="tr-n2" type="number" min="1" step="1" value="60" /></label>
             <label>I₂ (A) <input id="tr-i2" type="number" min="0.1" step="0.5" value="4" /></label>
           </div>
           <div class="tool-output" id="tr-out"></div>
@@ -194,13 +194,13 @@ export function renderToolsView(container, lang, t) {
         <!-- 10. Motor Efficiency & Torque -->
         <section class="tool-card">
           <div class="tool-card-head">
-            <h3>${isFr ? "Rendement moteur & Couple" : "Motor Efficiency & Torque"}</h3>
+            <h3>${tr(lang, "Motor Efficiency & Torque", "Rendement moteur & Couple")}</h3>
             <span class="tool-tag">η / T</span>
           </div>
           <div class="tool-form">
-            <label>${isFr ? "P. mécanique (kW)" : "Mech. Output (kW)"} <input id="mt-pm" type="number" min="0.1" step="0.5" value="7.5" /></label>
-            <label>${isFr ? "P. électrique (kW)" : "Elec. Input (kW)"} <input id="mt-pe" type="number" min="0.1" step="0.5" value="8.8" /></label>
-            <label>${isFr ? "Vitesse (tr/min)" : "Speed (RPM)"} <input id="mt-rpm" type="number" min="100" step="50" value="1450" /></label>
+            <label>${tr(lang, "Mech. Output (kW)", "P. mécanique (kW)")} <input id="mt-pm" type="number" min="0.1" step="0.5" value="7.5" /></label>
+            <label>${tr(lang, "Elec. Input (kW)", "P. électrique (kW)")} <input id="mt-pe" type="number" min="0.1" step="0.5" value="8.8" /></label>
+            <label>${tr(lang, "Speed (RPM)", "Vitesse (tr/min)")} <input id="mt-rpm" type="number" min="100" step="50" value="1450" /></label>
           </div>
           <div class="tool-output" id="mt-out"></div>
           <button class="tool-copy-btn" id="mt-copy">${t.copyBtn}</button>
@@ -226,14 +226,14 @@ export function renderToolsView(container, lang, t) {
     const ok = pct <= 3;
     const cls = pct <= 3 ? "ok" : pct <= 5 ? "warn" : "bad";
     const status = pct <= 3
-      ? (isFr ? "Conforme (≤ 3 %)" : "OK (≤ 3%)")
+      ? (tr(lang, "OK (≤ 3%)", "Conforme (≤ 3 %)"))
       : pct <= 5
-        ? (isFr ? "Limite acceptable (3–5 %)" : "Borderline (3–5%)")
-        : (isFr ? "Trop élevé (> 5 %) — augmentez la section" : "Too high (> 5%) — increase cross-section");
+        ? (tr(lang, "Borderline (3–5%)", "Limite acceptable (3–5 %)"))
+        : (tr(lang, "Too high (> 5%) — increase cross-section", "Trop élevé (> 5 %) — augmentez la section"));
     vdSummary = `ΔV = ${factor.toFixed(3)} × ${rho} × ${L} × ${I} / ${S} = ${dV.toFixed(2)} V (${pct.toFixed(2)}% of ${Vnom}V) — ${status}`;
     $("vd-out").innerHTML = `
       <div class="tool-res-row"><span>ΔV</span><strong>${dV.toFixed(2)} V (${pct.toFixed(2)}%)</strong></div>
-      <div class="tool-res-row"><span>${isFr ? "Tension arrivée" : "Load voltage"}</span><strong>${(Vnom - dV).toFixed(1)} V</strong></div>
+      <div class="tool-res-row"><span>${tr(lang, "Load voltage", "Tension arrivée")}</span><strong>${(Vnom - dV).toFixed(1)} V</strong></div>
       <div class="tool-status ${cls}">${status}</div>
     `;
   };
@@ -255,9 +255,9 @@ export function renderToolsView(container, lang, t) {
     const savingPct = ((S1 - S2) / S1) * 100;
     pfSummary = `Qc = ${P} × (${tan1.toFixed(3)} - ${tan2.toFixed(3)}) = ${Qc.toFixed(2)} kVAR | S: ${S1.toFixed(1)} → ${S2.toFixed(1)} kVA (-${savingPct.toFixed(1)}%)`;
     $("pf-out").innerHTML = `
-      <div class="tool-res-row"><span>${isFr ? "Batterie Qc requise" : "Required Capacitor Qc"}</span><strong>${Qc.toFixed(2)} kVAR</strong></div>
-      <div class="tool-res-row"><span>${isFr ? "Puissance apparente S" : "Apparent Power S"}</span><strong>${S1.toFixed(1)} → ${S2.toFixed(1)} kVA</strong></div>
-      <div class="tool-status ok">${isFr ? `Réduction courant : -${savingPct.toFixed(1)} %` : `Current reduction: -${savingPct.toFixed(1)}%`}</div>
+      <div class="tool-res-row"><span>${tr(lang, "Required Capacitor Qc", "Batterie Qc requise")}</span><strong>${Qc.toFixed(2)} kVAR</strong></div>
+      <div class="tool-res-row"><span>${tr(lang, "Apparent Power S", "Puissance apparente S")}</span><strong>${S1.toFixed(1)} → ${S2.toFixed(1)} kVA</strong></div>
+      <div class="tool-status ok">${`${tr(lang, "Current reduction", "Réduction courant")}: -${savingPct.toFixed(1)}%`}</div>
     `;
   };
   ["pf-p", "pf-c1", "pf-c2"].forEach((id) => $(id).addEventListener("input", calcPF));
@@ -292,8 +292,8 @@ export function renderToolsView(container, lang, t) {
     const rPar = 1 / (1 / r1 + 1 / r2 + 1 / r3);
     rqSummary = `R1=${r1}Ω, R2=${r2}Ω, R3=${r3}Ω → Series=${rSer.toFixed(2)}Ω | Parallel=${rPar.toFixed(2)}Ω`;
     $("rq-out").innerHTML = `
-      <div class="tool-res-row"><span>${isFr ? "Série (R₁+R₂+R₃)" : "Series (R₁+R₂+R₃)"}</span><strong>${rSer.toFixed(2)} Ω</strong></div>
-      <div class="tool-res-row"><span>${isFr ? "Parallèle (1/Σ1/R)" : "Parallel (1/Σ1/R)"}</span><strong>${rPar.toFixed(2)} Ω</strong></div>
+      <div class="tool-res-row"><span>${tr(lang, "Series (R₁+R₂+R₃)", "Série (R₁+R₂+R₃)")}</span><strong>${rSer.toFixed(2)} Ω</strong></div>
+      <div class="tool-res-row"><span>${tr(lang, "Parallel (1/Σ1/R)", "Parallèle (1/Σ1/R)")}</span><strong>${rPar.toFixed(2)} Ω</strong></div>
     `;
   };
   ["rq-1", "rq-2", "rq-3"].forEach((id) => $(id).addEventListener("input", calcRQ));
@@ -311,10 +311,10 @@ export function renderToolsView(container, lang, t) {
     const Q = S * Math.sqrt(Math.max(0, 1 - pf * pf));
     tpSummary = `3Φ: VL=${V}V, IL=${I}A, cosφ=${pf} → P=${(P / 1000).toFixed(2)}kW, Q=${(Q / 1000).toFixed(2)}kVAR, S=${(S / 1000).toFixed(2)}kVA`;
     $("tp-out").innerHTML = `
-      <div class="tool-res-row"><span>${isFr ? "Active P" : "Active P"}</span><strong>${(P / 1000).toFixed(2)} kW</strong></div>
-      <div class="tool-res-row"><span>${isFr ? "Réactive Q" : "Reactive Q"}</span><strong>${(Q / 1000).toFixed(2)} kVAR</strong></div>
-      <div class="tool-res-row"><span>${isFr ? "Apparente S" : "Apparent S"}</span><strong>${(S / 1000).toFixed(2)} kVA</strong></div>
-      <div class="tool-res-row"><span>${isFr ? "Tension simple (Y)" : "Phase Voltage (Y)"}</span><strong>${(V / Math.sqrt(3)).toFixed(1)} V</strong></div>
+      <div class="tool-res-row"><span>${tr(lang, "Active P", "Active P")}</span><strong>${(P / 1000).toFixed(2)} kW</strong></div>
+      <div class="tool-res-row"><span>${tr(lang, "Reactive Q", "Réactive Q")}</span><strong>${(Q / 1000).toFixed(2)} kVAR</strong></div>
+      <div class="tool-res-row"><span>${tr(lang, "Apparent S", "Apparente S")}</span><strong>${(S / 1000).toFixed(2)} kVA</strong></div>
+      <div class="tool-res-row"><span>${tr(lang, "Phase Voltage (Y)", "Tension simple (Y)")}</span><strong>${(V / Math.sqrt(3)).toFixed(1)} V</strong></div>
     `;
   };
   ["tp-v", "tp-i", "tp-pf"].forEach((id) => $(id).addEventListener("input", calcTP));
@@ -333,7 +333,7 @@ export function renderToolsView(container, lang, t) {
     $("rc-out").innerHTML = `
       <div class="tool-res-row"><span>τ = R × C (63.2%)</span><strong>${tau.toFixed(3)} s</strong></div>
       <div class="tool-res-row"><span>5τ (99.3%)</span><strong>${(tau * 5).toFixed(2)} s</strong></div>
-      <div class="tool-res-row"><span>${isFr ? "Énergie stockée" : "Stored Energy"}</span><strong>${EmJ.toFixed(2)} mJ</strong></div>
+      <div class="tool-res-row"><span>${tr(lang, "Stored Energy", "Énergie stockée")}</span><strong>${EmJ.toFixed(2)} mJ</strong></div>
     `;
   };
   ["rc-r", "rc-c", "rc-v"].forEach((id) => $(id).addEventListener("input", calcRC));
@@ -351,9 +351,9 @@ export function renderToolsView(container, lang, t) {
     const hours = Wh / W;
     btSummary = `Battery: ${Ah}Ah @ ${V}V, Load=${W}W, η=${(eff * 100).toFixed(0)}% → Usable=${Wh.toFixed(0)}Wh, Runtime=${hours.toFixed(2)}h`;
     $("bt-out").innerHTML = `
-      <div class="tool-res-row"><span>${isFr ? "Énergie utile" : "Usable Energy"}</span><strong>${Wh.toFixed(0)} Wh</strong></div>
-      <div class="tool-res-row"><span>${isFr ? "Autonomie estimée" : "Est. Runtime"}</span><strong>${hours.toFixed(2)} h</strong></div>
-      <div class="tool-res-row"><span>${isFr ? "Courant moyen" : "Avg. Load Current"}</span><strong>${(W / V / eff).toFixed(2)} A</strong></div>
+      <div class="tool-res-row"><span>${tr(lang, "Usable Energy", "Énergie utile")}</span><strong>${Wh.toFixed(0)} Wh</strong></div>
+      <div class="tool-res-row"><span>${tr(lang, "Est. Runtime", "Autonomie estimée")}</span><strong>${hours.toFixed(2)} h</strong></div>
+      <div class="tool-res-row"><span>${tr(lang, "Avg. Load Current", "Courant moyen")}</span><strong>${(W / V / eff).toFixed(2)} A</strong></div>
     `;
   };
   ["bt-ah", "bt-v", "bt-w", "bt-eff"].forEach((id) => $(id).addEventListener("input", calcBT));
@@ -377,8 +377,8 @@ export function renderToolsView(container, lang, t) {
     $("rlc-out").innerHTML = `
       <div class="tool-res-row"><span>Z = √(R² + (X_L−X_C)²)</span><strong>${Z.toFixed(2)} Ω</strong></div>
       <div class="tool-res-row"><span>X_L / X_C</span><strong>${XL.toFixed(1)} / ${XC.toFixed(1)} Ω</strong></div>
-      <div class="tool-res-row"><span>${isFr ? "Déphasage φ" : "Phase φ"}</span><strong>${phiDeg.toFixed(1)}°</strong></div>
-      <div class="tool-res-row"><span>${isFr ? "Résonance f₀" : "Resonance f₀"}</span><strong>${f0.toFixed(1)} Hz</strong></div>
+      <div class="tool-res-row"><span>${tr(lang, "Phase φ", "Déphasage φ")}</span><strong>${phiDeg.toFixed(1)}°</strong></div>
+      <div class="tool-res-row"><span>${tr(lang, "Resonance f₀", "Résonance f₀")}</span><strong>${f0.toFixed(1)} Hz</strong></div>
     `;
   };
   ["rlc-r", "rlc-l", "rlc-c", "rlc-f"].forEach((id) => $(id).addEventListener("input", calcRLC));
@@ -396,12 +396,12 @@ export function renderToolsView(container, lang, t) {
     const V2 = V1 * k;
     const I1 = I2 * k;
     const S = V2 * I2;
-    const kind = k < 0.98 ? (isFr ? "Abaisseur" : "Step-Down") : k > 1.02 ? (isFr ? "Élévateur" : "Step-Up") : "1:1";
+    const kind = k < 0.98 ? (tr(lang, "Step-Down", "Abaisseur")) : k > 1.02 ? (tr(lang, "Step-Up", "Élévateur")) : "1:1";
     trSummary = `Transformer: k=${k.toFixed(3)}, V2=${V2.toFixed(1)}V, I1=${I1.toFixed(2)}A, S=${S.toFixed(0)}VA (${kind})`;
     $("tr-out").innerHTML = `
-      <div class="tool-res-row"><span>${isFr ? "Rapport k = N₂/N₁" : "Ratio k = N₂/N₁"}</span><strong>${k.toFixed(3)} (${kind})</strong></div>
+      <div class="tool-res-row"><span>${tr(lang, "Ratio k = N₂/N₁", "Rapport k = N₂/N₁")}</span><strong>${k.toFixed(3)} (${kind})</strong></div>
       <div class="tool-res-row"><span>V₂ / I₁</span><strong>${V2.toFixed(1)} V / ${I1.toFixed(2)} A</strong></div>
-      <div class="tool-res-row"><span>${isFr ? "Puissance idéale S" : "Ideal Power S"}</span><strong>${S.toFixed(0)} VA</strong></div>
+      <div class="tool-res-row"><span>${tr(lang, "Ideal Power S", "Puissance idéale S")}</span><strong>${S.toFixed(0)} VA</strong></div>
     `;
   };
   ["tr-v1", "tr-n1", "tr-n2", "tr-i2"].forEach((id) => $(id).addEventListener("input", calcTR));
@@ -412,17 +412,22 @@ export function renderToolsView(container, lang, t) {
   let mtSummary = "";
   const calcMT = () => {
     const Pm = Math.max(0.01, Number($("mt-pm").value) || 7.5);
-    const Pe = Math.max(Pm, Number($("mt-pe").value) || 8.8);
+    const Pe = Math.max(0.01, Number($("mt-pe").value) || 8.8);
     const rpm = Math.max(10, Number($("mt-rpm").value) || 1450);
     const eff = (Pm / Pe) * 100;
     const losses = Pe - Pm;
     const omega = (2 * Math.PI * rpm) / 60;
     const torque = (Pm * 1000) / omega;
+    if (Pm > Pe) {
+      mtSummary = "";
+      $("mt-out").innerHTML = `<div class="tool-status bad">${tr(lang, "Impossible: mechanical output cannot exceed electrical input.", "Impossible : la puissance mécanique dépasse la puissance électrique absorbée.")}</div>`;
+      return;
+    }
     mtSummary = `Motor: η=${eff.toFixed(1)}%, Losses=${losses.toFixed(2)}kW, Torque=${torque.toFixed(2)}N·m @ ${rpm}RPM`;
     $("mt-out").innerHTML = `
-      <div class="tool-res-row"><span>${isFr ? "Rendement η" : "Efficiency η"}</span><strong>${eff.toFixed(1)} %</strong></div>
-      <div class="tool-res-row"><span>${isFr ? "Pertes totales" : "Total Losses"}</span><strong>${losses.toFixed(2)} kW</strong></div>
-      <div class="tool-res-row"><span>${isFr ? "Couple T" : "Torque T"}</span><strong>${torque.toFixed(2)} N·m</strong></div>
+      <div class="tool-res-row"><span>${tr(lang, "Efficiency η", "Rendement η")}</span><strong>${eff.toFixed(1)} %</strong></div>
+      <div class="tool-res-row"><span>${tr(lang, "Total Losses", "Pertes totales")}</span><strong>${losses.toFixed(2)} kW</strong></div>
+      <div class="tool-res-row"><span>${tr(lang, "Torque T", "Couple T")}</span><strong>${torque.toFixed(2)} N·m</strong></div>
     `;
   };
   ["mt-pm", "mt-pe", "mt-rpm"].forEach((id) => $(id).addEventListener("input", calcMT));

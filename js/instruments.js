@@ -1,70 +1,58 @@
-// Electro3D Lab 3.0 — Live Virtual Digital Multimeter & Oscilloscope
+// Electro3D Lab — Virtual Digital Multimeter & Oscilloscope
+import { getMeasurement, waveformAt, formatSI } from "./measure.js";
+import { localize, tr } from "./i18n/localize.js";
 
-export function renderInstrumentsView(container, lang, moduleDef, params, computed, isPaused, onTogglePause) {
-  const isFr = lang === "fr";
-  const isAc = ["ac_power", "faraday", "transformer", "three_phase", "rlc_series", "diode_rectifier"].includes(moduleDef.id);
-  const vRms = computed.V || computed.V1 || computed.VL || computed.Vrms || computed.Vin || params.V || 0;
-  const iRms = computed.I || computed.Itot || computed.IL || (computed.ImA ? computed.ImA / 1000 : 0) || (computed.Idc_mA ? computed.Idc_mA / 1000 : 0) || 0;
-  const rVal = computed.Req || computed.Z || params.R || params.R1 || 0;
-  const freq = params.f || (isAc ? 50 : 0);
-  const phiDeg = params.phi ?? (params.cosphi ? (Math.acos(Math.max(-1, Math.min(1, params.cosphi))) * 180) / Math.PI : 0);
+export function renderInstrumentsView(container, lang, moduleDef, params, computed) {
+  const m = getMeasurement(moduleDef.id, params, computed);
+  const isAc = m.kind === "ac";
+  const tag = isAc ? "AC / RMS" : m.kind === "dc" ? "DC" : tr(lang, "DC (average)", "DC (moyenne)");
+  const probe = localize(m.probe)[lang];
+  const defaultTime = m.f > 0 ? [1, 2, 5, 10, 20].find((d) => d * 10 >= 2000 / m.f) || 20 : 5;
 
   container.innerHTML = `
     <div class="tools-shell">
       <div class="tools-header">
-        <h2>${isFr ? "Instruments de mesure virtuels" : "Virtual Measurement Instruments"}</h2>
-        <p>${isFr ? `Synchronisé en direct avec : ${moduleDef.title.fr}` : `Live-synced with active module: ${moduleDef.title.en}`}</p>
+        <h2>${tr(lang, "Virtual Measurement Instruments", "Instruments de mesure virtuels")}</h2>
+        <p>${`${tr(lang, "Live-synced with", "Synchronisé avec")}: ${moduleDef.title[lang]} — ${probe}`}</p>
       </div>
-
       <div class="tools-grid">
-        <!-- Digital Multimeter -->
         <section class="tool-card">
           <div class="tool-card-head">
-            <h3>${isFr ? "Multimètre numérique (DMM)" : "Digital Multimeter (DMM)"}</h3>
-            <span class="tool-tag">${isAc ? "AC / RMS" : "DC"}</span>
+            <h3>${tr(lang, "Digital Multimeter (DMM)", "Multimètre numérique (DMM)")}</h3>
+            <span class="tool-tag">${tag}</span>
           </div>
           <div class="dmm-screen">
-            <div class="dmm-mode" id="dmm-mode-label">V ${isAc ? "AC" : "DC"}</div>
-            <div class="dmm-value mono" id="dmm-readout">${vRms.toFixed(2)}</div>
-            <div class="dmm-unit" id="dmm-unit">V</div>
+            <div class="dmm-mode" id="dmm-mode-label"></div>
+            <div class="dmm-value mono" id="dmm-readout"></div>
           </div>
           <div class="mode-toggle" style="grid-template-columns: repeat(3, 1fr);">
-            <button type="button" class="mode-btn active" data-dmm="V">${isFr ? "Tension (V)" : "Voltage (V)"}</button>
-            <button type="button" class="mode-btn" data-dmm="I">${isFr ? "Courant (A)" : "Current (A)"}</button>
-            <button type="button" class="mode-btn" data-dmm="R">${isFr ? "Résistance (Ω)" : "Resistance (Ω)"}</button>
+            <button type="button" class="mode-btn" data-dmm="V">${tr(lang, "Voltage (V)", "Tension (V)")}</button>
+            <button type="button" class="mode-btn" data-dmm="I">${tr(lang, "Current (A)", "Courant (A)")}</button>
+            <button type="button" class="mode-btn" data-dmm="R">${tr(lang, "Resistance (Ω)", "Résistance (Ω)")}</button>
           </div>
-          <div class="tip-card" id="dmm-probe-tip">
-            <div class="tip-title">${isFr ? "Branchement des sondes" : "Probe Placement"}</div>
-            <p id="dmm-probe-text">${isFr ? "Voltmètre : branchement EN PARALLÈLE aux bornes du composant." : "Voltmeter: connect IN PARALLEL across the component terminals."}</p>
+          <div class="tip-card">
+            <div class="tip-title">${tr(lang, "Probe Placement", "Branchement des sondes")}</div>
+            <p id="dmm-probe-text"></p>
           </div>
         </section>
-
-        <!-- Virtual Oscilloscope -->
         <section class="tool-card">
           <div class="tool-card-head">
-            <h3>${isFr ? "Oscilloscope virtuel" : "Virtual Oscilloscope"}</h3>
-            <span class="tool-tag">${freq > 0 ? `${freq} Hz` : "DC"}</span>
+            <h3>${tr(lang, "Virtual Oscilloscope", "Oscilloscope virtuel")}</h3>
+            <span class="tool-tag">${m.f > 0 ? `${m.f} Hz` : "DC"}</span>
           </div>
           <canvas id="scope-canvas" class="scope-canvas" width="460" height="210"></canvas>
           <div class="scope-metrics">
-            <div class="tool-res-row"><span>V_rms / V_peak</span><strong>${vRms.toFixed(1)} V / ${(vRms * Math.SQRT2).toFixed(1)} V</strong></div>
-            <div class="tool-res-row"><span>I_rms / φ</span><strong>${iRms.toFixed(2)} A / ${phiDeg.toFixed(1)}°</strong></div>
-            <div class="tool-res-row"><span>${isFr ? "Fréquence / Période" : "Frequency / Period"}</span><strong>${freq > 0 ? `${freq} Hz / ${(1000 / freq).toFixed(2)} ms` : "DC (∞)"}</strong></div>
+            <div class="tool-res-row"><span>${isAc ? "V_rms / V_peak" : "V"}</span><strong>${formatSI(m.v, "V")}${isAc ? " / " + formatSI(m.v * Math.SQRT2, "V") : ""}</strong></div>
+            <div class="tool-res-row"><span>${isAc ? "I_rms / φ" : "I"}</span><strong>${formatSI(m.i, "A")}${isAc ? ` / ${m.phi.toFixed(1)}°` : ""}</strong></div>
+            <div class="tool-res-row"><span>${tr(lang, "Frequency / Period", "Fréquence / Période")}</span><strong>${m.f > 0 ? `${m.f} Hz / ${(1000 / m.f).toFixed(2)} ms` : "DC"}</strong></div>
+            <div class="tool-res-row"><span>${tr(lang, "Scales", "Calibres")}</span><strong id="scope-scale"></strong></div>
           </div>
           <div class="tool-form">
-            <label>${isFr ? "Base de temps (ms/div)" : "Timebase (ms/div)"}
-              <select id="scope-time">
-                <option value="2">2 ms/div</option>
-                <option value="5" selected>5 ms/div</option>
-                <option value="10">10 ms/div</option>
-              </select>
+            <label>${tr(lang, "Timebase (ms/div)", "Base de temps (ms/div)")}
+              <select id="scope-time">${[1, 2, 5, 10, 20].map((d) => `<option value="${d}" ${d === defaultTime ? "selected" : ""}>${d} ms/div</option>`).join("")}</select>
             </label>
-            <label>${isFr ? "Échelle V (gain)" : "Vertical Scale"}
-              <select id="scope-gain">
-                <option value="0.6">0.6×</option>
-                <option value="1" selected>1.0×</option>
-                <option value="1.4">1.4×</option>
-              </select>
+            <label>${tr(lang, "Vertical gain", "Gain vertical")}
+              <select id="scope-gain"><option value="0.6">0.6×</option><option value="1" selected>1.0×</option><option value="1.4">1.4×</option></select>
             </label>
           </div>
         </section>
@@ -72,46 +60,21 @@ export function renderInstrumentsView(container, lang, moduleDef, params, comput
     </div>
   `;
 
-  // DMM interactions
-  const readout = container.querySelector("#dmm-readout");
-  const unitEl = container.querySelector("#dmm-unit");
-  const modeLabel = container.querySelector("#dmm-mode-label");
-  const probeText = container.querySelector("#dmm-probe-text");
+  const $ = (sel) => container.querySelector(sel);
+  const dmm = {
+    V: [`V ${isAc ? "AC" : "DC"}`, formatSI(m.v, "V"), tr(lang, "Voltmeter: connect IN PARALLEL across the component.", "Voltmètre : EN PARALLÈLE aux bornes du composant.")],
+    I: [`A ${isAc ? "AC" : "DC"}`, formatSI(m.i, "A"), tr(lang, "Ammeter: connect IN SERIES (open the loop to insert).", "Ampèremètre : EN SÉRIE dans la boucle (ouvrez le circuit).")],
+    R: ["Ω", formatSI(m.r, "Ω"), tr(lang, "Ohmmeter: always on an UNPOWERED, isolated component.", "Ohmmètre : toujours HORS TENSION, composant isolé.")]
+  };
+  const select = (key) => {
+    container.querySelectorAll("[data-dmm]").forEach((b) => b.classList.toggle("active", b.dataset.dmm === key));
+    [$("#dmm-mode-label").textContent, $("#dmm-readout").textContent, $("#dmm-probe-text").textContent] = dmm[key];
+  };
+  container.querySelectorAll("[data-dmm]").forEach((b) => b.addEventListener("click", () => select(b.dataset.dmm)));
+  select("V");
 
-  container.querySelectorAll("[data-dmm]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      container.querySelectorAll("[data-dmm]").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      const mode = btn.dataset.dmm;
-      if (mode === "V") {
-        modeLabel.textContent = `V ${isAc ? "AC" : "DC"}`;
-        readout.textContent = vRms.toFixed(2);
-        unitEl.textContent = "V";
-        probeText.textContent = isFr
-          ? "Voltmètre : branchement EN PARALLÈLE aux bornes du composant."
-          : "Voltmeter: connect IN PARALLEL across the component terminals.";
-      } else if (mode === "I") {
-        modeLabel.textContent = `A ${isAc ? "AC" : "DC"}`;
-        readout.textContent = iRms.toFixed(3);
-        unitEl.textContent = "A";
-        probeText.textContent = isFr
-          ? "Ampèremètre : branchement EN SÉRIE dans la boucle (coupez le circuit pour insérer)."
-          : "Ammeter: connect IN SERIES in the current path (open the loop to insert).";
-      } else {
-        modeLabel.textContent = "Ω";
-        readout.textContent = rVal > 0 ? rVal.toFixed(2) : "—";
-        unitEl.textContent = "Ω";
-        probeText.textContent = isFr
-          ? "Ohmmètre : mesurez toujours HORS TENSION sur un composant isolé."
-          : "Ohmmeter: always measure on an UNPOWERED, isolated component.";
-      }
-    });
-  });
-
-  // Draw live oscilloscope waveform
-  const canvas = container.querySelector("#scope-canvas");
-  const drawScope = () => {
-    if (!canvas) return;
+  const canvas = $("#scope-canvas");
+  const draw = () => {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = canvas.getBoundingClientRect().width || 440;
     const h = 210;
@@ -119,72 +82,39 @@ export function renderInstrumentsView(container, lang, moduleDef, params, comput
     canvas.height = Math.round(h * dpr);
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
     ctx.fillStyle = "#07111f";
     ctx.fillRect(0, 0, w, h);
-
-    // Graticule grid
     ctx.strokeStyle = "rgba(56, 189, 248, 0.14)";
-    ctx.lineWidth = 1;
-    for (let x = 0; x <= w; x += w / 10) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
-    }
-    for (let y = 0; y <= h; y += h / 6) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
-    }
+    for (let k = 0; k <= 10; k++) { ctx.beginPath(); ctx.moveTo((w * k) / 10, 0); ctx.lineTo((w * k) / 10, h); ctx.stroke(); }
+    for (let k = 0; k <= 6; k++) { ctx.beginPath(); ctx.moveTo(0, (h * k) / 6); ctx.lineTo(w, (h * k) / 6); ctx.stroke(); }
 
-    const midY = h / 2;
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.4)";
-    ctx.beginPath(); ctx.moveTo(0, midY); ctx.lineTo(w, midY); ctx.stroke();
-
-    const msDiv = Number(container.querySelector("#scope-time").value) || 5;
-    const gain = Number(container.querySelector("#scope-gain").value) || 1;
-    const totalSec = (msDiv * 10) / 1000;
-    const phiRad = (phiDeg * Math.PI) / 180;
-    const vAmp = Math.min(midY - 14, midY * 0.65 * gain);
-    const iAmp = Math.min(midY - 22, midY * 0.42 * gain);
-
-    // CH1 Voltage (Cyan)
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    for (let i = 0; i <= 160; i++) {
-      const frac = i / 160;
-      const t = frac * totalSec;
-      const x = frac * w;
-      const y = isAc
-        ? (moduleDef.id === "diode_rectifier"
-          ? midY - Math.max(0, Math.sin(2 * Math.PI * freq * t)) * vAmp
-          : midY - Math.sin(2 * Math.PI * freq * t) * vAmp)
-        : midY - vAmp * 0.65;
-      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-
-    // CH2 Current (Amber)
-    ctx.strokeStyle = "#f59e0b";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let i = 0; i <= 160; i++) {
-      const frac = i / 160;
-      const t = frac * totalSec;
-      const x = frac * w;
-      const y = isAc
-        ? midY - Math.sin(2 * Math.PI * freq * t - phiRad) * iAmp
-        : midY - iAmp * 0.65;
-      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-
-    // Legend
+    const total = (Number($("#scope-time").value) * 10) / 1000;
+    const gain = Number($("#scope-gain").value);
+    const pts = Array.from({ length: 801 }, (_, k) => waveformAt(m, (k / 800) * total));
+    const scales = [];
+    [["v", "#38bdf8", 2.3, "V"], ["i", "#f59e0b", 1.8, "A"]].forEach(([key, color, width, unit], ch) => {
+      // 1-2-5 volts/amps per division so CH1 fills about 2 divisions and CH2 about 1.4
+      const peak = Math.max(...pts.map((p) => Math.abs(p[key]))) || 1;
+      const target = peak / (ch === 0 ? 2 : 1.4);
+      const base = 10 ** Math.floor(Math.log10(target));
+      const perDiv = base * ([1, 2, 5, 10].find((n) => n * base >= target) || 10);
+      scales.push(`CH${ch + 1} ${formatSI(perDiv / gain, unit)}/div`);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      pts.forEach((p, k) => {
+        const x = (k / 800) * w;
+        const y = h / 2 - ((p[key] * gain) / perDiv) * (h / 6);
+        k ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      });
+      ctx.stroke();
+    });
+    $("#scope-scale").textContent = scales.join(" · ");
     ctx.font = "700 11px 'JetBrains Mono', monospace";
-    ctx.fillStyle = "#38bdf8";
-    ctx.fillText("CH1: V(t)", 10, 16);
-    ctx.fillStyle = "#f59e0b";
-    ctx.fillText("CH2: I(t)", 90, 16);
+    ctx.fillStyle = "#38bdf8"; ctx.fillText("CH1: V(t)", 10, 16);
+    ctx.fillStyle = "#f59e0b"; ctx.fillText("CH2: I(t)", 90, 16);
   };
-
-  container.querySelector("#scope-time").addEventListener("change", drawScope);
-  container.querySelector("#scope-gain").addEventListener("change", drawScope);
-  requestAnimationFrame(drawScope);
+  $("#scope-time").addEventListener("change", draw);
+  $("#scope-gain").addEventListener("change", draw);
+  requestAnimationFrame(draw);
 }

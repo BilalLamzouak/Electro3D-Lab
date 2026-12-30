@@ -469,7 +469,7 @@ export const MODULES = [
       const V1 = p.Vin - Vout;
       const ImA = p.Vin / (p.R1 + p.R2);
       return {
-        Vin: p.Vin, Vout, V1, R1: p.R1, R2: p.R2, ratio, ImA,
+        V: p.Vin, Vin: p.Vin, Vout, V1, R1: p.R1, R2: p.R2, ratio, ImA,
         readouts: [
           { label: "V_out", value: `${Vout.toFixed(2)} V` },
           { label: "Ratio", value: `${(ratio * 100).toFixed(0)}%` }
@@ -920,15 +920,19 @@ export const MODULES = [
       { key: "load", min: 0.1, max: 1.0, step: 0.05, default: 0.35, unit: "", en: "Mechanical Load", fr: "Charge mécanique" }
     ],
     compute(p) {
-      const k = 0.12; // V/(rad/s)
-      const Ia = Math.min(20, (p.V / p.Ra) * p.load);
-      const Eb = Math.max(0, p.V - Ia * p.Ra);
+      const k = 0.12; // V·s/rad = N·m/A
+      const torqueRated = 1.2; // N·m at load = 1.0
+      // Armature current is set by the load torque: I_a = T / k
+      let Ia = (p.load * torqueRated) / k;
+      let Eb = p.V - Ia * p.Ra;
+      const stalled = Eb <= 0;
+      if (stalled) { Eb = 0; Ia = p.V / p.Ra; }
       const omega = Eb / k;
       const rpm = (omega * 60) / (2 * Math.PI);
       const Pmech = Eb * Ia;
       const torque = k * Ia;
       return {
-        V: p.V, Ra: p.Ra, Ia, Eb, rpm, Pmech, torque,
+        V: p.V, Ra: p.Ra, Ia, Eb, rpm, Pmech, torque, stalled,
         readouts: [
           { label: "RPM", value: `${rpm.toFixed(0)}` },
           { label: "E_b", value: `${Eb.toFixed(1)} V` }
@@ -1474,8 +1478,8 @@ export const MODEL_NOTES = {
     fr: "Modèle Zener idéal à coude franc à V_z (résistance dynamique r_z négligée)."
   },
   dc_motor: {
-    en: "Simplified permanent-magnet DC motor model with fixed torque/EMF constant k = 0.12 V·s/rad.",
-    fr: "Modèle simplifié de moteur DC à aimants permanents (constante k = 0,12 V·s/rad)."
+    en: "Simplified permanent-magnet DC motor model with constant k = 0.12 V·s/rad. Load 1.0 = 1.2 N·m of torque, so I_a = T / k; losses other than R_a are neglected.",
+    fr: "Modèle simplifié de moteur DC à aimants permanents (constante k = 0,12 V·s/rad). Charge 1,0 = 1,2 N·m, donc I_a = T / k ; seules les pertes dans R_a sont comptées."
   },
   star_delta: {
     en: "Balanced 3-phase inductive winding model ignoring transient switching arcs and magnetic saturation.",
@@ -1729,8 +1733,8 @@ export const WORKED_EXAMPLES = {
     fr: "V_in = 12 V, V_z = 5,1 V, R_s = 150 Ω, R_L = 330 Ω → I_s = 46 mA, I_L = 15,5 mA, I_z = 30,5 mA, P_z = 156 mW."
   },
   dc_motor: {
-    en: "V = 24 V, R_a = 1.2 Ω, I_a = 7.0 A → E_b = 24 − 8.4 = 15.6 V | T = 0.84 N·m.",
-    fr: "V = 24 V, R_a = 1,2 Ω, I_a = 7,0 A → E_b = 15,6 V | T = 0,84 N·m."
+    en: "V = 24 V, R_a = 1.2 Ω, load 0.35 (T = 0.42 N·m) → I_a = T/k = 3.5 A, E_b = 24 − 4.2 = 19.8 V.",
+    fr: "V = 24 V, R_a = 1,2 Ω, charge 0,35 (T = 0,42 N·m) → I_a = T/k = 3,5 A, E_b = 24 − 4,2 = 19,8 V."
   },
   star_delta: {
     en: "V_L = 400 V, Z = 20 Ω → Star: I_L = 11.55 A (8.0 kVA). Delta: I_L = 34.64 A (24.0 kVA = 3× Star).",

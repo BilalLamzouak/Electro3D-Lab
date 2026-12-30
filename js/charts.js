@@ -1,3 +1,4 @@
+import { tc } from "./i18n/canvas.js";
 // Lightweight native Canvas engineering charts for Electro3D Lab 2.0
 
 const PALETTE = {
@@ -53,9 +54,9 @@ function drawAxes(ctx, pad, w, h, xLabel, yLabel) {
   ctx.fillStyle = PALETTE.text;
   ctx.font = "600 10px Inter, sans-serif";
   ctx.textAlign = "right";
-  ctx.fillText(xLabel, pad.l + plotW, h - 5);
+  ctx.fillText(tc(xLabel), pad.l + plotW, h - 5);
   ctx.textAlign = "left";
-  ctx.fillText(yLabel, pad.l + 4, pad.t + 10);
+  ctx.fillText(tc(yLabel), pad.l + 4, pad.t + 10);
 
   return { plotW, plotH };
 }
@@ -116,7 +117,7 @@ function drawBarChart(ctx, w, h, items) {
 
     ctx.fillStyle = PALETTE.text;
     ctx.font = "600 10px Inter, sans-serif";
-    ctx.fillText(item.label, cx, h - 10);
+    ctx.fillText(tc(item.label), cx, h - 10);
   });
 }
 
@@ -471,8 +472,7 @@ export function renderModuleChart(canvas, moduleId, params, computed) {
     ctx.beginPath();
     for (let i = 1; i <= 40; i++) {
       const ld = i / 40;
-      const ia = Math.min(20, (params.V / params.Ra) * ld);
-      const eb = Math.max(0, params.V - ia * params.Ra);
+      const eb = Math.max(0, params.V - ((ld * 1.2) / 0.12) * params.Ra);
       const rpm = (eb / 0.12) * 9.55;
       const x = pad.l + ld * plotW;
       const y = pad.t + plotH - Math.min(1, rpm / maxRpm) * plotH;

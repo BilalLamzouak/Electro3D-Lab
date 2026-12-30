@@ -1,6 +1,13 @@
 import * as THREE from "three";
+import { SceneTools } from "./interact.js";
+import { openState } from "./probe-math.js";
+import { setCanvasLang, tc } from "./i18n/canvas.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import {
+  BENCH_Y, rod, makeWireTube, createBindingNode, createResistor, createBulb, createDiode,
+  createElectrolytic, createPlateCapacitor, createCoil
+} from "./parts.js";
 
 function makeBrushedMetalTexture() {
   const c = document.createElement("canvas");
@@ -71,6 +78,7 @@ function makeGlowMaterial(color, intensity = 1.1) {
 }
 
 function makeSpriteLabel(text, color = "#e2f1ff", bg = "rgba(7, 13, 24, 0.84)") {
+  text = tc(text);
   const canvas = document.createElement("canvas");
   const tmpCtx = canvas.getContext("2d");
   tmpCtx.font = "700 30px Inter, Arial, sans-serif";
@@ -122,52 +130,6 @@ function makeElectronHaloTexture() {
 
 const sharedHaloTex = makeElectronHaloTexture();
 
-function createTerminalLug(pos, color = 0xe0b553, scale = 1.0) {
-  const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({
-    color,
-    map: sharedMetalTex,
-    metalness: 0.9,
-    roughness: 0.22
-  });
-  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.11 * scale, 0.11 * scale, 0.14 * scale, 18), mat);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.115 * scale, 0.025 * scale, 10, 20), mat);
-  ring.rotation.x = Math.PI / 2;
-  g.add(collar, ring);
-  g.position.copy(pos);
-  return g;
-}
-
-function createBindingNode(pos, color = 0xd4a64a, radius = 0.12) {
-  const g = new THREE.Group();
-  const postMat = new THREE.MeshStandardMaterial({
-    color,
-    map: sharedMetalTex,
-    metalness: 0.9,
-    roughness: 0.24
-  });
-  const sphere = new THREE.Mesh(new THREE.SphereGeometry(radius, 18, 18), postMat);
-  sphere.castShadow = true;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.15, radius * 0.2, 10, 20), postMat);
-  ring.rotation.x = Math.PI / 2;
-  g.add(sphere, ring);
-  g.position.copy(pos);
-  return g;
-}
-
-function makeWireTube(points, radius = 0.068, color = 0x5f7d9e, emissive = 0x000000, emissiveIntensity = 0) {
-  const curve = new THREE.CatmullRomCurve3(points, false, "catmullrom", 0.06);
-  const geo = new THREE.TubeGeometry(curve, Math.max(32, points.length * 12), radius, 14, false);
-  const mat = new THREE.MeshStandardMaterial({
-    color,
-    emissive,
-    emissiveIntensity,
-    metalness: 0.72,
-    roughness: 0.28
-  });
-  return { mesh: new THREE.Mesh(geo, mat), curve };
-}
-
 function createElectrons(count, color = 0x38bdf8, radius = 0.095) {
   const group = new THREE.Group();
   const geo = new THREE.SphereGeometry(radius, 14, 14);
@@ -191,143 +153,6 @@ function createElectrons(count, color = 0x38bdf8, radius = 0.095) {
     items.push({ mesh: holder, t: i / count });
   }
   return { group, items };
-}
-
-function createResistor(length = 1.65, radius = 0.25) {
-  const group = new THREE.Group();
-  // Glossy ceramic body
-  const bodyGeo = new THREE.CylinderGeometry(radius, radius, length, 32);
-  bodyGeo.rotateZ(Math.PI / 2);
-  const bodyMat = new THREE.MeshPhysicalMaterial({
-    color: 0xe6cfa8,
-    emissive: 0xff3b00,
-    emissiveIntensity: 0,
-    roughness: 0.34,
-    metalness: 0.08,
-    clearcoat: 0.55,
-    clearcoatRoughness: 0.22
-  });
-  const body = new THREE.Mesh(bodyGeo, bodyMat);
-  body.castShadow = true;
-  body.receiveShadow = true;
-  group.add(body);
-
-  // Brushed metallic end caps + tinned axial lead wires
-  const capMat = new THREE.MeshStandardMaterial({
-    color: 0xd0dce9,
-    map: sharedMetalTex,
-    metalness: 0.88,
-    roughness: 0.24
-  });
-  [-length / 2, length / 2].forEach((x) => {
-    const capGeo = new THREE.CylinderGeometry(radius * 1.07, radius * 1.07, 0.24, 28);
-    capGeo.rotateZ(Math.PI / 2);
-    const cap = new THREE.Mesh(capGeo, capMat);
-    cap.position.x = x;
-    cap.castShadow = true;
-    group.add(cap);
-
-    const leadGeo = new THREE.CylinderGeometry(0.042, 0.042, 0.42, 16);
-    leadGeo.rotateZ(Math.PI / 2);
-    const lead = new THREE.Mesh(leadGeo, capMat);
-    lead.position.x = x + (x > 0 ? 0.22 : -0.22);
-    lead.castShadow = true;
-    group.add(lead);
-  });
-
-  // Classic color bands
-  const bands = [0x92400e, 0x111827, 0xef4444, 0xfbbf24];
-  bands.forEach((c, idx) => {
-    const bg = new THREE.CylinderGeometry(radius + 0.015, radius + 0.015, 0.11, 28);
-    bg.rotateZ(Math.PI / 2);
-    const bm = new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.28, metalness: 0.25, clearcoat: 0.6 });
-    const band = new THREE.Mesh(bg, bm);
-    band.position.x = -0.46 + idx * 0.27 + (idx === 3 ? 0.14 : 0);
-    group.add(band);
-  });
-
-  // Explicit terminal markers (local coordinates at the ends of axial leads)
-  const termOffset = length / 2 + 0.42;
-  group.userData.terminals = {
-    A: new THREE.Vector3(-termOffset, 0, 0),
-    B: new THREE.Vector3(termOffset, 0, 0)
-  };
-  group.getTerminalWorldPosition = (name) => {
-    group.updateMatrixWorld(true);
-    const local = group.userData.terminals[name];
-    return local ? local.clone().applyMatrix4(group.matrixWorld) : group.position.clone();
-  };
-
-  return { group, bodyMat };
-}
-
-function createBulb() {
-  const group = new THREE.Group();
-  // Threaded brass Edison screw base
-  const brassMat = new THREE.MeshStandardMaterial({
-    color: 0xd4a64a,
-    map: sharedMetalTex,
-    metalness: 0.9,
-    roughness: 0.26
-  });
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.29, 0.4, 28), brassMat);
-  base.position.y = 0.2;
-  base.castShadow = true;
-  group.add(base);
-
-  // Realistic screw threads
-  [0.12, 0.2, 0.28].forEach((y) => {
-    const thread = new THREE.Mesh(new THREE.TorusGeometry(0.262, 0.024, 10, 28), brassMat);
-    thread.rotation.x = Math.PI / 2;
-    thread.position.y = y;
-    group.add(thread);
-  });
-
-  // Dark glass contact collar at bottom
-  const foot = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.18, 0.14, 0.08, 20),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.3 })
-  );
-  foot.position.y = 0.02;
-  group.add(foot);
-
-  // Inner filament support wires
-  const wireMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.9, roughness: 0.2 });
-  [-0.12, 0.12].forEach((x) => {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.34, 8), wireMat);
-    post.position.set(x, 0.54, 0);
-    group.add(post);
-  });
-
-  // Glowing inner tungsten filament coil
-  const filamentMat = makeGlowMaterial(0xffb703, 1.4);
-  const filament = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.028, 12, 28, Math.PI), filamentMat);
-  filament.position.y = 0.69;
-  group.add(filament);
-
-  // Physical translucent glass globe with crisp specular highlight
-  const glassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xfff8dc,
-    emissive: 0xffc83d,
-    emissiveIntensity: 0.32,
-    roughness: 0.06,
-    metalness: 0.0,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.05,
-    transmission: 0.35,
-    ior: 1.45,
-    transparent: true,
-    opacity: 0.8
-  });
-  const globe = new THREE.Mesh(new THREE.SphereGeometry(0.47, 36, 36), glassMat);
-  globe.position.y = 0.75;
-  group.add(globe);
-
-  const light = new THREE.PointLight(0xffcf55, 1.5, 9);
-  light.position.y = 0.78;
-  group.add(light);
-
-  return { group, glassMat, filamentMat, light };
 }
 
 function createBattery(height = 1.65) {
@@ -417,11 +242,42 @@ function createBattery(height = 1.65) {
   negBtn.position.set(0, -height / 2 - 0.02, 0);
   group.add(negBtn);
 
-  // Exact world-space terminal positions (+ top center button, - bottom center button)
-  group.userData.terminals = {
-    POS: new THREE.Vector3(0, height / 2 + 0.17, 0),
-    NEG: new THREE.Vector3(0, -height / 2 - 0.05, 0)
+  group.userData.addHolder = () => {
+    const drop = group.position.y - height / 2 - BENCH_Y;
+    const plastic = new THREE.MeshStandardMaterial({ color: 0x222d40, roughness: 0.5, metalness: 0.2 });
+    const cradle = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.14, radius * 1.2, Math.max(0.12, drop - 0.06), 40), plastic);
+    cradle.position.y = -height / 2 - 0.06 - Math.max(0.12, drop - 0.06) / 2;
+    cradle.castShadow = true;
+    group.add(cradle);
   };
+
+  // Terminals stand clear of the body: + on a copper strap from the top button, - on the holder's contact block
+  const reach = radius + 0.24;
+  const posY = height / 2 + 0.2;
+  const negY = -height / 2 - 0.15;
+  const V = (x, y) => new THREE.Vector3(x, y, 0);
+  const copper = new THREE.MeshStandardMaterial({ color: 0xd9894a, metalness: 0.9, roughness: 0.28 });
+  const nut = new THREE.MeshStandardMaterial({ color: 0xe0b553, metalness: 0.92, roughness: 0.28 });
+  const terminal = (y, color) => {
+    const boss = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.11, 24),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.4 }));
+    boss.position.set(reach, y - 0.065, 0);
+    const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.13, 6), nut);
+    screw.position.set(reach, y + 0.015, 0);
+    boss.castShadow = screw.castShadow = true;
+    group.add(boss, screw);
+  };
+  const strap = new THREE.Mesh(new THREE.BoxGeometry(reach, 0.045, 0.17), copper);
+  strap.position.set(reach / 2, height / 2 + 0.165, 0);
+  strap.castShadow = true;
+  group.add(strap);
+  terminal(posY, 0xdc2626);
+  const block = new THREE.Mesh(new THREE.BoxGeometry(reach - radius + 0.3, 0.13, 0.32),
+    new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 }));
+  block.position.set((radius - 0.16 + reach + 0.14) / 2, negY - 0.14, 0);
+  group.add(block);
+  terminal(negY, 0x111827);
+  group.userData.terminals = { POS: V(reach, posY), NEG: V(reach, negY) };
   group.getTerminalWorldPosition = (name) => {
     group.updateMatrixWorld(true);
     const local = group.userData.terminals[name];
@@ -429,6 +285,33 @@ function createBattery(height = 1.65) {
   };
 
   return group;
+}
+
+/** Moving charges on one stretch of wire; speed in scene units per second follows the current. */
+function createFlow(curve, color, radius = 0.08, spacing = 0.55) {
+  const length = curve.getLength();
+  const { group, items } = createElectrons(Math.max(1, Math.round(length / spacing)), color, radius);
+  let travelled = 0;
+  const move = (dt, speed) => {
+    group.visible = speed > 0;
+    travelled = (travelled + (speed * dt) / length) % 1;
+    items.forEach((e) => e.mesh.position.copy(curve.getPointAt((e.t + travelled) % 1)));
+  };
+  return { group, move };
+}
+const driftSpeed = (amps) => (amps > 1e-6 ? Math.min(2.4, Math.max(0.15, amps * 0.45)) : 0);
+
+const pt = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+/** A probe point: `closed` gives its potential with the switch closed. */
+const at = (point, closed, neg = false) => ({ at: point, closed, neg });
+const srcV = (s) => s.V ?? (s.V1 || 0) + (s.V2 || 0);
+const zero = () => 0;
+/** Return wire split around the switch; it runs in front of the standoff posts, not through them. */
+function returnRun(lead, batNeg, radius, switchX = 0.6, z = 0.5) {
+  const from = pt(switchX - 0.45, batNeg.y, z), to = pt(switchX + 0.45, batNeg.y, z);
+  const first = makeWireTube([...lead, to], radius, 0x38bdf8, 0x0369a1, 0.25);
+  const last = makeWireTube([from, pt(batNeg.x + 0.45, batNeg.y, z), batNeg], radius, 0x38bdf8, 0x0369a1, 0.25);
+  return { first, last, from, to };
 }
 
 function createLabPlatform() {
@@ -494,6 +377,7 @@ export class Electro3DEngine {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(this.renderer.domElement);
+    this.tools = new SceneTools(this);
 
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(0x060c18, 0.028);
@@ -550,6 +434,7 @@ export class Electro3DEngine {
 
     this.root = new THREE.Group();
     this.scene.add(this.root);
+    this.fitFov();
 
     this._onResize = () => this.resize();
     window.addEventListener("resize", this._onResize);
@@ -563,12 +448,29 @@ export class Electro3DEngine {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.fitFov();
+  }
+
+  // Widen the vertical field of view on narrow viewports so side components stay visible
+  fitFov() {
+    const half = Math.tan((21 * Math.PI) / 180);
+    const k = Math.max(1, 1.5 / this.camera.aspect);
+    this.camera.fov = (2 * Math.atan(half * k) * 180) / Math.PI;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** PNG data URL of the current 3D view (render + read in the same task). */
+  snapshot() {
+    if (!this.renderer) return "";
+    this.renderer.render(this.scene, this.camera);
+    return this.renderer.domElement.toDataURL("image/png");
   }
 
   resetCamera() {
     if (!this.camera) return;
-    this.camera.position.copy(this.defaultCamPos);
-    this.controls.target.set(0, 0.5, 0);
+    // 0.9: a little closer than each scene's nominal position, so parts read larger
+    this.camera.position.copy(this.defaultCamPos).multiplyScalar(0.9);
+    this.controls.target.set(0, 0.7, 0);
     this.controls.update();
   }
 
@@ -603,6 +505,7 @@ export class Electro3DEngine {
     this.activeMode = mode;
     this.state = state || {};
     this.simTime = 0;
+    this.tools?.attach(null);
     this.clearRoot();
 
     if (id === "ohm") this.sceneObj = this.buildOhm();
@@ -624,7 +527,18 @@ export class Electro3DEngine {
     else if (id === "star_delta") this.sceneObj = this.buildStarDelta(mode || "star");
     else if (id === "solar_pv") this.sceneObj = this.buildSolarPv();
 
+    this.tools.attach(this.sceneObj?.interactive || null);
     this.updateState(this.state);
+  }
+
+  setLang(lang) {
+    if (!this.tools) return;
+    const changed = this.tools.lang !== lang;
+    this.tools.lang = lang;
+    setCanvasLang(lang);
+    // 3D labels are painted once, so a language change rebuilds the scene
+    if (changed && this.activeId) this.loadModule(this.activeId, this.activeMode, this.state);
+    else this.tools.render();
   }
 
   updateState(state) {
@@ -638,6 +552,7 @@ export class Electro3DEngine {
       this.clearRoot();
       this.sceneObj = this.buildTransformer(Math.round(state.N1), Math.round(state.N2));
     }
+    this.tools?.render();
   }
 
   /* ================= 1. OHM'S LAW ================= */
@@ -645,13 +560,14 @@ export class Electro3DEngine {
     this.defaultCamPos.set(0, 4.1, 8.2);
     const bat = createBattery(1.55);
     bat.position.set(-2.9, 0.56, 0);
+    bat.userData.addHolder();
     this.root.add(bat);
 
     const lblV = makeSpriteLabel("V Source", "#fb7185");
     lblV.position.set(-2.9, 2.0, 0);
     this.root.add(lblV);
 
-    const res = createResistor(1.95, 0.28);
+    const res = createResistor(1.95, 0.28, 12);
     res.group.position.set(0.2, 1.55, 0);
     this.root.add(res.group);
 
@@ -671,41 +587,40 @@ export class Electro3DEngine {
 
     const topCorner = new THREE.Vector3(batPos.x, resA.y, 0);
     const rightTop = new THREE.Vector3(2.9, resB.y, 0);
-    const rightBot = new THREE.Vector3(2.9, batNeg.y, 0);
+    const rightBot = new THREE.Vector3(2.9, batNeg.y, 0.5);
 
     // Positive DC wire (orange-red): Battery(+) -> Resistor Terminal A
     const topWire = makeWireTube([batPos, topCorner, resA], 0.065, 0xf97316, 0x9a3412, 0.3);
     // Negative DC return wire (blue-cyan): Resistor Terminal B -> Battery(-)
-    const retWire = makeWireTube([resB, rightTop, rightBot, batNeg], 0.065, 0x38bdf8, 0x0369a1, 0.25);
-    this.root.add(topWire.mesh, retWire.mesh);
+    const ret = returnRun([resB, rightTop, rightBot], batNeg, 0.065);
+    this.root.add(topWire.mesh, ret.first.mesh, ret.last.mesh);
 
     // Brass terminal lugs & corner clamps at exact physical joints
-    [batPos, resA, resB, rightTop, rightBot, batNeg].forEach((p) => {
+    [resA, resB, rightTop, rightBot].forEach((p) => {
       this.root.add(createBindingNode(p, 0xe0b553, 0.1));
     });
 
     // Electron drift path split around the resistor body (A -> B flows over/along lead surface cleanly)
     const curvePos = topWire.curve;
-    const curveNeg = retWire.curve;
 
-    const ePos = createElectrons(7, 0xfbbf24, 0.088);
-    const eNeg = createElectrons(15, 0x38bdf8, 0.088);
-    this.root.add(ePos.group, eNeg.group);
+    const ePos = createFlow(curvePos, 0xfbbf24, 0.088);
+    const eNeg = createFlow(ret.first.curve, 0x38bdf8, 0.088);
+    const eBack = createFlow(ret.last.curve, 0x38bdf8, 0.088);
+    this.root.add(ePos.group, eNeg.group, eBack.group);
 
     return {
+      interactive: {
+        switchFrom: ret.from, switchTo: ret.to,
+        points: [at(batPos, srcV), at(resA, srcV), at(resB, zero), at(ret.to, zero), at(ret.from, zero, true)]
+      },
       update: (dt, t, s) => {
-        const I = s.I || 0;
         const P = s.P || 0;
-        const speed = Math.min(0.9, I * 0.045);
-        ePos.items.forEach((e) => {
-          e.t = (e.t + speed * dt) % 1;
-          e.mesh.position.copy(curvePos.getPointAt(e.t));
-        });
-        eNeg.items.forEach((e) => {
-          e.t = (e.t + speed * 0.52 * dt) % 1;
-          e.mesh.position.copy(curveNeg.getPointAt(e.t));
-        });
+        const v = driftSpeed(s.I || 0);
+        ePos.move(dt, v);
+        eNeg.move(dt, v);
+        eBack.move(dt, v);
         const heat = Math.min(1, P / 500);
+        res.setValue(s.R || 12);
         res.bodyMat.emissiveIntensity = heat * 2.5;
         heatLight.intensity = heat * 4.0;
       }
@@ -715,33 +630,36 @@ export class Electro3DEngine {
   /* ================= 2. POWER & ENERGY ================= */
   buildPower() {
     this.defaultCamPos.set(0, 3.9, 8.2);
-    // Smart meter housing + spinning rotor
-    const meterBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.75, 1.95, 0.48, 42),
-      new THREE.MeshStandardMaterial({ color: 0x162238, metalness: 0.72, roughness: 0.28 })
-    );
-    meterBase.position.set(-1.7, -0.5, 0);
-    this.root.add(meterBase);
-
-    const glowRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.8, 0.03, 12, 64),
-      makeGlowMaterial(0x38bdf8, 1.1)
-    );
-    glowRing.rotation.x = Math.PI / 2;
-    glowRing.position.set(-1.7, -0.27, 0);
-    this.root.add(glowRing);
+    // Electricity meter: case, dial plate and terminal block
+    const shell = new THREE.MeshPhysicalMaterial({ color: 0x26344d, roughness: 0.4, clearcoat: 0.6 });
+    const meterBase = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.44, 3.1), shell);
+    meterBase.position.set(-1.7, -0.53, 0);
+    meterBase.castShadow = true;
+    const dial = new THREE.Mesh(new THREE.CylinderGeometry(1.52, 1.52, 0.05, 56), new THREE.MeshStandardMaterial({ color: 0x0c1424, roughness: 0.7 }));
+    dial.position.set(-1.7, -0.29, 0);
+    this.root.add(meterBase, dial);
+    const tick = new THREE.MeshBasicMaterial({ color: 0x94a3b8 });
+    for (let k = 0; k < 40; k++) {
+      const a = (k / 40) * Math.PI * 2;
+      const mark = new THREE.Mesh(new THREE.BoxGeometry(k % 5 ? 0.06 : 0.12, 0.012, 0.022), tick);
+      mark.position.set(-1.7 + Math.cos(a) * 1.44, -0.26, Math.sin(a) * 1.44);
+      mark.rotation.y = -a;
+      this.root.add(mark);
+    }
 
     const rotor = new THREE.Group();
     rotor.position.set(-1.7, -0.16, 0);
     const disc = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.42, 1.42, 0.14, 48),
+      new THREE.CylinderGeometry(1.3, 1.3, 0.1, 56),
       new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.18 })
     );
     const stripe = new THREE.Mesh(
-      new THREE.BoxGeometry(1.38, 0.165, 0.14),
+      new THREE.BoxGeometry(0.62, 0.125, 0.12),
       makeGlowMaterial(0xf43f5e, 1.5)
     );
-    rotor.add(disc, stripe);
+    stripe.position.x = 0.9;
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.2, 24), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8, roughness: 0.3 }));
+    rotor.add(disc, stripe, hub);
     this.root.add(rotor);
 
     const lblM = makeSpriteLabel("kWh Meter", "#38bdf8");
@@ -753,6 +671,10 @@ export class Electro3DEngine {
     bulb.group.position.set(1.9, -0.35, 0);
     bulb.group.scale.setScalar(1.4);
     this.root.add(bulb.group);
+    const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.56, 0.42, 36), new THREE.MeshPhysicalMaterial({ color: 0xe5e7eb, roughness: 0.35, clearcoat: 0.6 }));
+    socket.position.set(1.9, -0.55, 0);
+    socket.castShadow = true;
+    this.root.add(socket);
 
     // Physical insulated power cables connecting kWh Meter output -> Bulb screw base
     const pwrHot = makeWireTube([
@@ -766,13 +688,6 @@ export class Electro3DEngine {
       new THREE.Vector3(1.56, -0.26, -0.14)
     ], 0.058, 0x38bdf8, 0x0369a1, 0.25);
     this.root.add(pwrHot.mesh, pwrNeu.mesh);
-    [
-      new THREE.Vector3(-0.05, -0.42, 0.22),
-      new THREE.Vector3(-0.05, -0.48, -0.22),
-      new THREE.Vector3(1.56, -0.22, 0.14),
-      new THREE.Vector3(1.56, -0.26, -0.14)
-    ].forEach((p) => this.root.add(createBindingNode(p, 0xe0b553, 0.088)));
-
     const lblL = makeSpriteLabel("Load (W)", "#fbbf24");
     lblL.position.set(1.9, 1.85, 0);
     this.root.add(lblL);
@@ -813,6 +728,7 @@ export class Electro3DEngine {
     this.defaultCamPos.set(0, 4.5, 8.9);
     const bat = createBattery(1.48);
     bat.position.set(-3.2, 0.54, 0);
+    bat.userData.addHolder();
     this.root.add(bat);
 
     const batPos = bat.getTerminalWorldPosition("POS");
@@ -820,46 +736,53 @@ export class Electro3DEngine {
 
     if (mode === "kvl") {
       const kvlTop = new THREE.Vector3(batPos.x, 1.5, 0);
-      const r1 = createResistor(1.3, 0.22); r1.group.position.set(-0.9, 1.5, 0); this.root.add(r1.group);
-      const r2 = createResistor(1.3, 0.22); r2.group.position.set(1.4, 1.5, 0); this.root.add(r2.group);
+      const r1 = createResistor(1.3, 0.22, 12); r1.group.position.set(-0.9, 1.5, 0); this.root.add(r1.group);
+      const r2 = createResistor(1.3, 0.22, 24); r2.group.position.set(1.4, 1.5, 0); this.root.add(r2.group);
       const r1A = r1.group.getTerminalWorldPosition("A");
       const r1B = r1.group.getTerminalWorldPosition("B");
       const r2A = r2.group.getTerminalWorldPosition("A");
       const r2B = r2.group.getTerminalWorldPosition("B");
       const cRT = new THREE.Vector3(3.2, 1.5, 0);
-      const cRB = new THREE.Vector3(3.2, batNeg.y, 0);
+      const cRB = new THREE.Vector3(3.2, batNeg.y, 0.5);
 
       const wPos = makeWireTube([batPos, kvlTop, r1A], 0.06, 0xf97316, 0x9a3412, 0.28);
       const wMid = makeWireTube([r1B, r2A], 0.06, 0xf59e0b, 0x92400e, 0.22);
-      const wRet = makeWireTube([r2B, cRT, cRB, batNeg], 0.06, 0x38bdf8, 0x0369a1, 0.25);
-      this.root.add(wPos.mesh, wMid.mesh, wRet.mesh);
+      const ret = returnRun([r2B, cRT, cRB], batNeg, 0.06);
+      this.root.add(wPos.mesh, wMid.mesh, ret.first.mesh, ret.last.mesh);
 
-      [batPos, kvlTop, r1A, r1B, r2A, r2B, cRT, cRB, batNeg].forEach((p) => {
+      [r1A, r1B, r2A, r2B, cRT, cRB].forEach((p) => {
         this.root.add(createBindingNode(p, 0xe0b553, 0.088));
       });
 
       const pS = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1, 0.5), makeGlowMaterial(0x38bdf8, 1.1));
       const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1, 0.5), makeGlowMaterial(0xf59e0b, 1.1));
       const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1, 0.5), makeGlowMaterial(0x22c55e, 1.1));
-      pS.position.set(-3.2, 0, -1.35);
+      pS.position.set(-2.15, 0, -1.35);
       p1.position.set(-0.9, 0, -1.35);
       p2.position.set(1.4, 0, -1.35);
       this.root.add(pS, p1, p2);
 
-      const lS = makeSpriteLabel("Vs", "#38bdf8"); lS.position.set(-3.2, 2.35, -1.35);
+      const lS = makeSpriteLabel("Vs", "#38bdf8"); lS.position.set(-2.15, 2.35, -1.35);
       const l1 = makeSpriteLabel("V₁", "#fbbf24"); l1.position.set(-0.9, 2.35, -1.35);
       const l2 = makeSpriteLabel("V₂", "#4ade80"); l2.position.set(1.4, 2.35, -1.35);
       this.root.add(lS, l1, l2);
 
-      const ePos = createElectrons(6, 0xfbbf24, 0.082);
-      const eRet = createElectrons(12, 0x38bdf8, 0.082);
-      this.root.add(ePos.group, eRet.group);
+      const ePos = createFlow(wPos.curve, 0xfbbf24, 0.082);
+      const eMid = createFlow(wMid.curve, 0xfbbf24, 0.082);
+      const eRet = createFlow(ret.first.curve, 0x38bdf8, 0.082);
+      const eBack = createFlow(ret.last.curve, 0x38bdf8, 0.082);
+      this.root.add(ePos.group, eMid.group, eRet.group, eBack.group);
 
+      const afterR1 = (s) => s.V - s.V1;
       return {
+        interactive: {
+          switchFrom: ret.from, switchTo: ret.to,
+          points: [at(r1A, srcV), at(r1B, afterR1), at(r2A, afterR1), at(r2B, zero), at(ret.from, zero, true)]
+        },
         update: (dt, t, s) => {
-          const speed = Math.min(0.85, (s.I || 0) * 0.08 + 0.05);
-          ePos.items.forEach((e) => { e.t = (e.t + speed * dt) % 1; e.mesh.position.copy(wPos.curve.getPointAt(e.t)); });
-          eRet.items.forEach((e) => { e.t = (e.t + speed * 0.5 * dt) % 1; e.mesh.position.copy(wRet.curve.getPointAt(e.t)); });
+          const speed = driftSpeed(s.I || 0);
+          [ePos, eMid, eRet, eBack].forEach((f) => f.move(dt, speed));
+          r1.setValue(s.R1); r2.setValue(s.R2);
           const V = Math.max(1, s.V || 24);
           const hS = 2.6;
           const h1 = Math.max(0.12, ((s.V1 || 0) / V) * hS);
@@ -875,7 +798,7 @@ export class Electro3DEngine {
     const nodeAPos = new THREE.Vector3(-1.4, 1.48, 0);
     const nodeBPos = new THREE.Vector3(2.2, batNeg.y, 0);
     const trunkIn = makeWireTube([batPos, new THREE.Vector3(batPos.x, 1.48, 0), nodeAPos], 0.066, 0xf97316, 0x9a3412, 0.3);
-    const trunkOut = makeWireTube([nodeBPos, batNeg], 0.066, 0x38bdf8, 0x0369a1, 0.3);
+    const ret = returnRun([nodeBPos], batNeg, 0.066, 0.3, 0);
     const b1 = makeWireTube([
       nodeAPos,
       new THREE.Vector3(-1.4, 1.48, -1.25),
@@ -888,7 +811,7 @@ export class Electro3DEngine {
       new THREE.Vector3(2.2, 1.48, 1.25),
       nodeBPos
     ], 0.058, 0xa78bfa, 0x6d28d9, 0.28);
-    this.root.add(trunkIn.mesh, trunkOut.mesh, b1.mesh, b2.mesh);
+    this.root.add(trunkIn.mesh, ret.first.mesh, ret.last.mesh, b1.mesh, b2.mesh);
 
     const nodeGeo = new THREE.SphereGeometry(0.18, 24, 24);
     const nodeMat = makeGlowMaterial(0xfbbf24, 1.5);
@@ -899,7 +822,7 @@ export class Electro3DEngine {
     const lblA = makeSpriteLabel("Node A", "#fbbf24"); lblA.position.set(-1.4, 2.25, 0);
     const lblB = makeSpriteLabel("Node B", "#fbbf24"); lblB.position.set(2.2, -0.82, 0.35);
     const lblI1 = makeSpriteLabel("I₁", "#4ade80"); lblI1.position.set(0.4, 2.52, -1.25);
-    const lblI2 = makeSpriteLabel("I₂", "#c4b5fd"); lblI2.position.set(0.4, 0.52, 1.55);
+    const lblI2 = makeSpriteLabel("I₂", "#c4b5fd"); lblI2.position.set(0.4, 0.98, 1.3);
     this.root.add(lblA, lblB, lblI1, lblI2);
 
     const r1 = createResistor(1.3, 0.21); r1.group.position.set(0.4, 1.48, -1.25);
@@ -908,8 +831,6 @@ export class Electro3DEngine {
 
     // Soldered brass ferrules at battery posts, branch corners, and resistor leads
     [
-      batPos,
-      batNeg,
       new THREE.Vector3(-1.4, 1.48, -1.25),
       new THREE.Vector3(-1.4, 1.48, 1.25),
       r1.group.getTerminalWorldPosition("A"),
@@ -920,19 +841,25 @@ export class Electro3DEngine {
       new THREE.Vector3(2.2, 1.48, 1.25)
     ].forEach((p) => this.root.add(createBindingNode(p, 0xe0b553, 0.082)));
 
-    const eTot = createElectrons(4, 0x38bdf8, 0.088);
-    const e1 = createElectrons(9, 0x4ade80, 0.08);
-    const e2 = createElectrons(9, 0xc4b5fd, 0.08);
-    this.root.add(eTot.group, e1.group, e2.group);
+    const eIn = createFlow(trunkIn.curve, 0xfbbf24, 0.088);
+    const eOut = createFlow(ret.first.curve, 0x38bdf8, 0.088);
+    const eBack = createFlow(ret.last.curve, 0x38bdf8, 0.088);
+    const e1 = createFlow(b1.curve, 0x4ade80, 0.08);
+    const e2 = createFlow(b2.curve, 0xc4b5fd, 0.08);
+    this.root.add(eIn.group, eOut.group, eBack.group, e1.group, e2.group);
 
     return {
+      interactive: {
+        switchFrom: ret.from, switchTo: ret.to,
+        points: [at(nodeAPos, srcV), at(nodeBPos, zero), at(ret.from, zero, true)]
+      },
       update: (dt, t, s) => {
-        const sTot = Math.min(1.1, (s.Itot || 1) * 0.08 + 0.05);
-        const s1 = Math.min(0.9, (s.I1 || 0.5) * 0.08 + 0.03);
-        const s2 = Math.min(0.9, (s.I2 || 0.5) * 0.08 + 0.03);
-        eTot.items.forEach((e) => { e.t = (e.t + sTot * dt) % 1; e.mesh.position.copy(trunkIn.curve.getPointAt(e.t)); });
-        e1.items.forEach((e) => { e.t = (e.t + s1 * dt) % 1; e.mesh.position.copy(b1.curve.getPointAt(e.t)); });
-        e2.items.forEach((e) => { e.t = (e.t + s2 * dt) % 1; e.mesh.position.copy(b2.curve.getPointAt(e.t)); });
+        r1.setValue(s.R1); r2.setValue(s.R2);
+        eBack.move(dt, driftSpeed(s.Itot || 0));
+        eIn.move(dt, driftSpeed(s.Itot || 0));
+        eOut.move(dt, driftSpeed(s.Itot || 0));
+        e1.move(dt, driftSpeed(s.I1 || 0));
+        e2.move(dt, driftSpeed(s.I2 || 0));
       }
     };
   }
@@ -942,6 +869,7 @@ export class Electro3DEngine {
     this.defaultCamPos.set(0, 4.3, 8.8);
     const bat = createBattery(1.48);
     bat.position.set(-3.1, 0.54, 0);
+    bat.userData.addHolder();
     this.root.add(bat);
 
     const bulb1 = createBulb();
@@ -949,10 +877,10 @@ export class Electro3DEngine {
     this.root.add(bulb1.group, bulb2.group);
 
     if (mode === "parallel") {
-      bulb1.group.position.set(0.5, 0.5, -1.3);
-      bulb2.group.position.set(0.5, 0.5, 1.3);
-      const l1 = makeSpriteLabel("R₁", "#4ade80"); l1.position.set(0.5, 2.05, -1.3);
-      const l2 = makeSpriteLabel("R₂", "#c4b5fd"); l2.position.set(0.5, 2.05, 1.3);
+      bulb1.group.position.set(1.25, 0.5, -1.3);
+      bulb2.group.position.set(-0.35, 0.5, 1.3);
+      const l1 = makeSpriteLabel("R₁", "#4ade80"); l1.position.set(1.25, 2.05, -1.3);
+      const l2 = makeSpriteLabel("R₂", "#c4b5fd"); l2.position.set(-0.35, 2.05, 1.3);
       this.root.add(l1, l2);
 
       const batPos = bat.getTerminalWorldPosition("POS");
@@ -960,51 +888,56 @@ export class Electro3DEngine {
       const w1 = makeWireTube([
         batPos,
         new THREE.Vector3(-1.4, 0.56, -1.3),
-        new THREE.Vector3(0.24, 0.56, -1.3)
+        new THREE.Vector3(0.99, 0.56, -1.3)
       ], 0.056, 0x22c55e, 0x15803d, 0.25);
       const w1R = makeWireTube([
-        new THREE.Vector3(0.76, 0.56, -1.3),
+        new THREE.Vector3(1.51, 0.56, -1.3),
         new THREE.Vector3(2.5, 0.56, -1.3),
-        new THREE.Vector3(2.5, batNeg.y, 0),
-        batNeg
+        new THREE.Vector3(2.5, batNeg.y, 0)
       ], 0.056, 0x22c55e, 0x15803d, 0.25);
       const w2 = makeWireTube([
         batPos,
         new THREE.Vector3(-1.4, 0.56, 1.3),
-        new THREE.Vector3(0.24, 0.56, 1.3)
+        new THREE.Vector3(-0.61, 0.56, 1.3)
       ], 0.056, 0xa78bfa, 0x6d28d9, 0.25);
       const w2R = makeWireTube([
-        new THREE.Vector3(0.76, 0.56, 1.3),
+        new THREE.Vector3(-0.09, 0.56, 1.3),
         new THREE.Vector3(2.5, 0.56, 1.3),
-        new THREE.Vector3(2.5, batNeg.y, 0),
-        batNeg
+        new THREE.Vector3(2.5, batNeg.y, 0)
       ], 0.056, 0xa78bfa, 0x6d28d9, 0.25);
-      this.root.add(w1.mesh, w1R.mesh, w2.mesh, w2R.mesh);
+      const ret = returnRun([pt(2.5, batNeg.y)], batNeg, 0.056, 0.6, 0);
+      this.root.add(w1.mesh, w1R.mesh, w2.mesh, w2R.mesh, ret.first.mesh, ret.last.mesh);
       // Brass terminal lugs on bulb sockets and battery/branch junctions
       [
-        batPos,
-        batNeg,
-        new THREE.Vector3(0.24, 0.56, -1.3),
-        new THREE.Vector3(0.76, 0.56, -1.3),
-        new THREE.Vector3(0.24, 0.56, 1.3),
-        new THREE.Vector3(0.76, 0.56, 1.3),
+        new THREE.Vector3(0.99, 0.56, -1.3),
+        new THREE.Vector3(1.51, 0.56, -1.3),
+        new THREE.Vector3(-0.61, 0.56, 1.3),
+        new THREE.Vector3(-0.09, 0.56, 1.3),
         new THREE.Vector3(2.5, batNeg.y, 0)
       ].forEach((p) => this.root.add(createBindingNode(p, 0xe0b553, 0.085)));
-      const e1 = createElectrons(7, 0x4ade80, 0.082);
-      const e2 = createElectrons(7, 0xc4b5fd, 0.082);
-      this.root.add(e1.group, e2.group);
+      const branch1 = [createFlow(w1.curve, 0x4ade80, 0.082), createFlow(w1R.curve, 0x4ade80, 0.082)];
+      const branch2 = [createFlow(w2.curve, 0xc4b5fd, 0.082), createFlow(w2R.curve, 0xc4b5fd, 0.082)];
+      const trunk = [createFlow(ret.first.curve, 0x38bdf8, 0.082), createFlow(ret.last.curve, 0x38bdf8, 0.082)];
+      [...branch1, ...branch2, ...trunk].forEach((f) => this.root.add(f.group));
+      const supply = (s) => s.V1;
       return {
+        interactive: {
+          switchFrom: ret.from, switchTo: ret.to,
+          points: [
+            at(pt(0.99, 0.56, -1.3), supply), at(pt(1.51, 0.56, -1.3), zero),
+            at(pt(-0.61, 0.56, 1.3), supply), at(pt(-0.09, 0.56, 1.3), zero), at(ret.from, zero, true)
+          ]
+        },
         update: (dt, t, s) => {
-          const sp1 = Math.min(0.85, (s.I1 || 0) * 0.055 + 0.03);
-          const sp2 = Math.min(0.85, (s.I2 || 0) * 0.055 + 0.03);
-          e1.items.forEach((e) => { e.t = (e.t + sp1 * dt) % 1; e.mesh.position.copy(w1.curve.getPointAt(e.t)); });
-          e2.items.forEach((e) => { e.t = (e.t + sp2 * dt) % 1; e.mesh.position.copy(w2.curve.getPointAt(e.t)); });
+          trunk.forEach((f) => f.move(dt, driftSpeed(s.Itot || 0)));
+          branch1.forEach((f) => f.move(dt, driftSpeed(s.I1 || 0)));
+          branch2.forEach((f) => f.move(dt, driftSpeed(s.I2 || 0)));
           const g1 = Math.min(2.6, (s.V1 || 0) * (s.I1 || 0) / 140);
           const g2 = Math.min(2.6, (s.V2 || 0) * (s.I2 || 0) / 140);
-          bulb1.glassMat.emissiveIntensity = 0.2 + g1;
-          bulb1.light.intensity = 0.5 + g1 * 1.6;
-          bulb2.glassMat.emissiveIntensity = 0.2 + g2;
-          bulb2.light.intensity = 0.5 + g2 * 1.6;
+          bulb1.glassMat.emissiveIntensity = g1 && 0.2 + g1;
+          bulb1.light.intensity = g1 && 0.5 + g1 * 1.6;
+          bulb2.glassMat.emissiveIntensity = g2 && 0.2 + g2;
+          bulb2.light.intensity = g2 && 0.5 + g2 * 1.6;
         }
       };
     }
@@ -1023,34 +956,39 @@ export class Electro3DEngine {
     const b2L = new THREE.Vector3(1.03, 1.09, 0);
     const b2R = new THREE.Vector3(1.57, 1.09, 0);
     const cornerRT = new THREE.Vector3(2.85, 1.09, 0);
-    const cornerRB = new THREE.Vector3(2.85, batNeg.y, 0);
+    const cornerRB = new THREE.Vector3(2.85, batNeg.y, 0.5);
 
     const wPos = makeWireTube([batPos, new THREE.Vector3(batPos.x, 1.09, 0), b1L], 0.058, 0xf97316, 0x9a3412, 0.25);
     const wMid = makeWireTube([b1R, b2L], 0.058, 0xf59e0b, 0x92400e, 0.22);
-    const wRet = makeWireTube([b2R, cornerRT, cornerRB, batNeg], 0.058, 0x38bdf8, 0x0369a1, 0.25);
-    this.root.add(wPos.mesh, wMid.mesh, wRet.mesh);
+    const ret = returnRun([b2R, cornerRT, cornerRB], batNeg, 0.058);
+    this.root.add(wPos.mesh, wMid.mesh, ret.first.mesh, ret.last.mesh);
 
-    [batPos, b1L, b1R, b2L, b2R, cornerRT, cornerRB, batNeg].forEach((p) => {
+    [b1L, b1R, b2L, b2R, cornerRT, cornerRB].forEach((p) => {
       this.root.add(createBindingNode(p, 0xe0b553, 0.082));
     });
 
-    const ePos = createElectrons(6, 0xfbbf24, 0.078);
-    const eMid = createElectrons(4, 0xfbbf24, 0.078);
-    const eRet = createElectrons(12, 0x38bdf8, 0.078);
+    const ePos = createFlow(wPos.curve, 0xfbbf24, 0.078);
+    const eMid = createFlow(wMid.curve, 0xfbbf24, 0.078);
+    const eRet = createFlow(ret.first.curve, 0x38bdf8, 0.078);
+    const eBack = createFlow(ret.last.curve, 0x38bdf8, 0.078);
+    this.root.add(eBack.group);
     this.root.add(ePos.group, eMid.group, eRet.group);
 
+    const between = (s) => s.V2;
     return {
+      interactive: {
+        switchFrom: ret.from, switchTo: ret.to,
+        points: [at(b1L, srcV), at(b1R, between), at(b2L, between), at(b2R, zero), at(ret.from, zero, true)]
+      },
       update: (dt, t, s) => {
-        const sp = Math.min(0.85, (s.Itot || 0) * 0.065 + 0.04);
-        ePos.items.forEach((e) => { e.t = (e.t + sp * dt) % 1; e.mesh.position.copy(wPos.curve.getPointAt(e.t)); });
-        eMid.items.forEach((e) => { e.t = (e.t + sp * 1.4 * dt) % 1; e.mesh.position.copy(wMid.curve.getPointAt(e.t)); });
-        eRet.items.forEach((e) => { e.t = (e.t + sp * 0.45 * dt) % 1; e.mesh.position.copy(wRet.curve.getPointAt(e.t)); });
+        const speed = driftSpeed(s.Itot || 0);
+        [ePos, eMid, eRet, eBack].forEach((f) => f.move(dt, speed));
         const g1 = Math.min(2.6, (s.V1 || 0) * (s.I1 || 0) / 120);
         const g2 = Math.min(2.6, (s.V2 || 0) * (s.I2 || 0) / 120);
-        bulb1.glassMat.emissiveIntensity = 0.2 + g1;
-        bulb1.light.intensity = 0.4 + g1 * 1.5;
-        bulb2.glassMat.emissiveIntensity = 0.2 + g2;
-        bulb2.light.intensity = 0.4 + g2 * 1.5;
+        bulb1.glassMat.emissiveIntensity = g1 && 0.2 + g1;
+        bulb1.light.intensity = g1 && 0.4 + g1 * 1.5;
+        bulb2.glassMat.emissiveIntensity = g2 && 0.2 + g2;
+        bulb2.light.intensity = g2 && 0.4 + g2 * 1.5;
       }
     };
   }
@@ -1246,11 +1184,11 @@ export class Electro3DEngine {
 
   /* ================= 7. VOLTAGE DIVIDER ================= */
   buildVoltageDivider() {
-    this.defaultCamPos.set(0, 3.6, 8.8);
-    const rTop = createResistor(1.38, 0.24);
+    this.defaultCamPos.set(-0.6, 3.6, 9.8);
+    const rTop = createResistor(1.38, 0.24, 10000);
     rTop.group.rotation.z = Math.PI / 2;
     rTop.group.position.set(-0.9, 1.78, 0);
-    const rBot = createResistor(1.38, 0.24);
+    const rBot = createResistor(1.38, 0.24, 20000);
     rBot.group.rotation.z = Math.PI / 2;
     rBot.group.position.set(-0.9, -0.02, 0);
     this.root.add(rTop.group, rBot.group);
@@ -1259,7 +1197,7 @@ export class Electro3DEngine {
     const rail = makeWireTube([
       new THREE.Vector3(-0.9, 2.7, 0),
       new THREE.Vector3(-0.9, -0.78, 0)
-    ], 0.055, 0xf97316, 0x9a3412, 0.28);
+    ], 0.04, 0xd7dee8, 0x000000, 0, false);
     const inWire = makeWireTube([
       new THREE.Vector3(-2.15, 2.7, 0),
       new THREE.Vector3(-0.9, 2.7, 0)
@@ -1269,6 +1207,17 @@ export class Electro3DEngine {
       new THREE.Vector3(1.55, 0.88, 0)
     ], 0.058, 0x38bdf8, 0x0369a1, 0.35);
     this.root.add(rail.mesh, inWire.mesh, tap.mesh);
+
+    // Source on the left: + feeds the V_in node, − returns to the bottom of R₂
+    const bat = createBattery(1.1);
+    bat.position.set(-4.1, 0.35, 0);
+    bat.userData.addHolder();
+    this.root.add(bat);
+    const batPos = bat.getTerminalWorldPosition("POS");
+    const batNeg = bat.getTerminalWorldPosition("NEG");
+    const feed = makeWireTube([batPos, pt(batPos.x, 2.7, 0), pt(-2.15, 2.7, 0)], 0.055, 0xf43f5e, 0xbe123c, 0.3);
+    const ret = returnRun([pt(-0.9, -0.74, 0), pt(-1.25, batNeg.y, 0.7)], batNeg, 0.05, -1.95, 0.7);
+    this.root.add(feed.mesh, ret.first.mesh, ret.last.mesh);
 
     // VCC terminal sphere & metallic GND bars
     const vccTerm = new THREE.Mesh(new THREE.SphereGeometry(0.14, 18, 18), makeGlowMaterial(0xf43f5e, 1.4));
@@ -1295,7 +1244,7 @@ export class Electro3DEngine {
       new THREE.Vector3(-0.9, 0.72, 0),
       new THREE.Vector3(-0.9, -0.74, 0),
       new THREE.Vector3(1.48, 0.88, 0)
-    ].forEach((p) => this.root.add(createBindingNode(p, 0xe0b553, 0.082)));
+    ].forEach((p) => this.root.add(createBindingNode(p, 0xe0b553, 0.082, false)));
 
     // Glass meter housings for V_in and V_out (both dynamically scale!)
     const housingMat = new THREE.MeshPhysicalMaterial({ color: 0x1e293b, transparent: true, opacity: 0.26, roughness: 0.15 });
@@ -1323,12 +1272,18 @@ export class Electro3DEngine {
     this.root.add(electrons.group);
 
     return {
+      interactive: {
+        switchFrom: ret.from, switchTo: ret.to,
+        points: [at(batPos, srcV), at(pt(-0.9, 2.7, 0), srcV), at(pt(-0.9, 0.88, 0), (s) => s.Vout), at(pt(-0.9, -0.74, 0), zero), at(ret.from, zero, true)]
+      },
       update: (dt, t, s) => {
-        const sp = Math.min(0.6, (s.ImA || 0.2) * 0.1 + 0.08);
+        const sp = s.I === 0 ? 0 : Math.min(0.6, (s.ImA || 0.2) * 0.1 + 0.08);
         electrons.items.forEach((e) => {
           e.t = (e.t + sp * dt) % 1;
           e.mesh.position.copy(rail.curve.getPointAt(e.t));
         });
+        rTop.setValue((s.R1 || 10) * 1000);
+        rBot.setValue((s.R2 || 20) * 1000);
         const maxV = Math.max(5, s.Vin || 5);
         const hVin = 2.65;
         const hVout = Math.max(0.14, Math.min(2.65, ((s.Vout || 3.33) / maxV) * 2.65));
@@ -1346,59 +1301,56 @@ export class Electro3DEngine {
 
   /* ================= 8. CAPACITOR & RC ================= */
   buildCapacitorRC() {
-    this.defaultCamPos.set(0, 3.8, 8.8);
-    const plateMat = new THREE.MeshStandardMaterial({
-      color: 0xcbd5e1,
-      emissive: 0x334155,
-      emissiveIntensity: 0.35,
-      metalness: 0.45,
-      roughness: 0.3
-    });
-    const pLeft = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.3, 1.9), plateMat);
-    const pRight = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.3, 1.9), plateMat);
-    pLeft.position.set(-0.9, 0.75, 0);
-    pRight.position.set(0.9, 0.75, 0);
-    this.root.add(pLeft, pRight);
+    this.defaultCamPos.set(0, 3.8, 9.2);
+    const bat = createBattery(1.3);
+    bat.position.set(-3.5, 0.35, 0);
+    bat.userData.addHolder();
+    this.root.add(bat);
+    const batPos = bat.getTerminalWorldPosition("POS");
+    const batNeg = bat.getTerminalWorldPosition("NEG");
+
+    const res = createResistor(1.2, 0.23, 10000);
+    res.group.position.set(-1.3, 1.45, 0);
+    this.root.add(res.group);
+    const A = res.group.getTerminalWorldPosition("A");
+    const B = res.group.getTerminalWorldPosition("B");
 
     const chargeMat = makeGlowMaterial(0x38bdf8, 1.2);
-    const chargeField = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1, 1.65), chargeMat);
-    chargeField.position.set(0, -0.35, 0);
-    this.root.add(chargeField);
+    chargeMat.transparent = true;
+    const cap = createPlateCapacitor(0.9, 1.9, 1.5, chargeMat);
+    cap.group.position.set(1.4, 0.95, 0);
+    this.root.add(cap.group);
+    const left = new THREE.Vector3(0.9, 1.45, 0);
+    const right = new THREE.Vector3(1.9, 1.45, 0);
+    const corner = new THREE.Vector3(2.9, 1.45, 0);
+    const low = new THREE.Vector3(2.9, batNeg.y, 0.5);
 
-    const leadL = makeWireTube([new THREE.Vector3(-3.0, 0.75, 0), new THREE.Vector3(-1.0, 0.75, 0)], 0.065, 0xf97316, 0x9a3412, 0.3);
-    const leadR = makeWireTube([new THREE.Vector3(1.0, 0.75, 0), new THREE.Vector3(3.0, 0.75, 0)], 0.065, 0x38bdf8, 0x0369a1, 0.3);
-    this.root.add(leadL.mesh, leadR.mesh);
+    const w1 = makeWireTube([batPos, new THREE.Vector3(batPos.x, 1.45, 0), A], 0.058, 0xf97316, 0x9a3412, 0.3);
+    const w2 = makeWireTube([B, left], 0.058, 0xf59e0b, 0x92400e, 0.24);
+    const w3 = makeWireTube([right, corner, low, pt(batNeg.x + 0.45, batNeg.y, 0.5), batNeg], 0.058, 0x38bdf8, 0x0369a1, 0.25);
+    this.root.add(w1.mesh, w2.mesh, w3.mesh);
+    [A, B, left, right].forEach((p) => this.root.add(createBindingNode(p, 0xe0b553, 0.085, p === A || p === B)));
 
-    const rRes = createResistor(1.2, 0.2);
-    rRes.group.position.set(-2.1, 0.75, 0);
-    this.root.add(rRes.group);
+    const lR = makeSpriteLabel("Resistor (R)", "#fbbf24"); lR.position.set(-1.3, 2.2, 0);
+    const lC = makeSpriteLabel("Capacitor (C)", "#38bdf8"); lC.position.set(1.4, 2.45, 0);
+    this.root.add(lR, lC);
 
-    // Brass plate terminals & resistor lead clamps
-    [
-      new THREE.Vector3(-3.0, 0.75, 0),
-      new THREE.Vector3(-2.78, 0.75, 0),
-      new THREE.Vector3(-1.42, 0.75, 0),
-      new THREE.Vector3(-1.0, 0.75, 0),
-      new THREE.Vector3(1.0, 0.75, 0),
-      new THREE.Vector3(3.0, 0.75, 0)
-    ].forEach((p) => this.root.add(createTerminalLug(p, 0xe0b553, 0.95)));
-
-    const lC = makeSpriteLabel("Capacitor (C)", "#38bdf8"); lC.position.set(0, 2.35, 0);
-    const lR = makeSpriteLabel("Resistor (R)", "#fbbf24"); lR.position.set(-2.1, 1.5, 0);
-    this.root.add(lC, lR);
+    const loop = [createFlow(w1.curve, 0xfbbf24, 0.075), createFlow(w2.curve, 0xfbbf24, 0.075), createFlow(w3.curve, 0x38bdf8, 0.075)];
+    loop.forEach((f) => this.root.add(f.group));
+    let phase = 0;
 
     return {
       update: (dt, t, s) => {
-        const tau = Math.max(0.2, s.tau || 2.2);
-        const cycle = (t % (Math.min(8, tau * 3.5) + 1.5));
-        const pct = 1 - Math.exp(-cycle / Math.min(2.2, tau));
-        const h = Math.max(0.08, pct * 2.15);
-        chargeField.scale.y = h;
-        chargeField.position.y = -0.38 + h / 2;
-        chargeMat.emissiveIntensity = 0.4 + pct * 1.6;
-        const col = pct < 0.63 ? 0x38bdf8 : pct < 0.9 ? 0x22c55e : 0xa78bfa;
-        chargeMat.color.setHex(col);
-        chargeMat.emissive.setHex(col);
+        res.setValue((s.R || 10) * 1000);
+        const period = Math.min(8, Math.max(2, (s.t5 || 5) * 0.6)) + 1;
+        phase = (phase + dt) % period;
+        const k = Math.min(1, phase / (period - 1));
+        const charge = (1 - Math.exp(-5 * k)) / (1 - Math.exp(-5));
+        cap.slab.scale.y = Math.max(0.04, charge);
+        cap.slab.position.y = -0.82 * (1 - Math.max(0.04, charge));
+        chargeMat.opacity = 0.25 + 0.6 * charge;
+        const flow = Math.exp(-5 * k); // charging current dies away
+        loop.forEach((f) => f.move(dt, flow > 0.03 ? 0.15 + flow * 1.6 : 0));
       }
     };
   }
@@ -1454,6 +1406,13 @@ export class Electro3DEngine {
 
     this.root.add(makeCoil(-1.6, n1, 0xf97316));
     this.root.add(makeCoil(1.6, n2, 0x38bdf8));
+    [[-1, 0xf97316], [1, 0x38bdf8]].forEach(([side, color]) => {
+      [0.02, 1.52].forEach((y) => {
+        const from = new THREE.Vector3(side * 1.02, y, 0);
+        const to = new THREE.Vector3(side * 3.0, y, 0);
+        this.root.add(makeWireTube([from, to], 0.05, color).mesh, createBindingNode(to, 0xe0b553, 0.085, y < 1));
+      });
+    });
 
     // Rectangular magnetic flux loop orbiting neatly INSIDE the iron core path
     const fluxCurve = new THREE.CatmullRomCurve3([
@@ -1471,8 +1430,8 @@ export class Electro3DEngine {
     const fluxBeads = createElectrons(14, 0xc084fc, 0.072);
     this.root.add(fluxBeads.group);
 
-    const l1 = makeSpriteLabel(`Primary (${n1}T)`, "#fb923c"); l1.position.set(-1.6, 2.65, 0);
-    const l2 = makeSpriteLabel(`Secondary (${n2}T)`, "#38bdf8"); l2.position.set(1.6, 2.65, 0);
+    const l1 = makeSpriteLabel(`${tc("Primary")} (${n1}T)`, "#fb923c"); l1.position.set(-1.6, 2.65, 0);
+    const l2 = makeSpriteLabel(`${tc("Secondary")} (${n2}T)`, "#38bdf8"); l2.position.set(1.6, 2.65, 0);
     this.root.add(l1, l2);
 
     return {
@@ -1562,36 +1521,23 @@ export class Electro3DEngine {
   /* ================= 11. RLC SERIES & RESONANCE ================= */
   buildRlcSeries() {
     this.defaultCamPos.set(0, 3.8, 9.6);
-    const res = createResistor(1.15, 0.22);
+    const res = createResistor(1.15, 0.22, 30);
     res.group.position.set(-2.15, 1.15, 0);
     this.root.add(res.group);
 
-    // Compact copper inductor coil
-    const pts = [];
-    for (let i = 0; i <= 120; i++) {
-      const f = i / 120;
-      const ang = f * 7 * Math.PI * 2;
-      pts.push(new THREE.Vector3(-0.65 + f * 1.3, 1.15 + Math.sin(ang) * 0.34, Math.cos(ang) * 0.34));
-    }
-    const coil = new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 120, 0.048, 8, false),
-      new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.9, roughness: 0.2 })
-    );
-    this.root.add(coil);
+    // Inductor between its two terminals
+    this.root.add(createCoil(new THREE.Vector3(-0.65, 1.15, 0), new THREE.Vector3(0.65, 1.15, 0), { turns: 7, radius: 0.32, lead: 0.14 }));
 
-    // Parallel-plate capacitor
-    const plateMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, map: sharedMetalTex, metalness: 0.85, roughness: 0.25 });
-    const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.1, 0.9), plateMat); p1.position.set(1.85, 1.15, 0);
-    const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.1, 0.9), plateMat); p2.position.set(2.35, 1.15, 0);
-    const diel = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.9, 0.72), makeGlowMaterial(0x38bdf8, 0.9));
-    diel.position.set(2.1, 1.15, 0);
-    this.root.add(p1, p2, diel);
+    const cap = createPlateCapacitor(0.52, 1.1, 0.9, makeGlowMaterial(0x38bdf8, 0.9));
+    cap.group.position.set(2.1, 1.15, 0);
+    this.root.add(cap.group);
+    const diel = cap.slab;
 
     // Clean terminal-to-terminal connecting wires
     const w1 = makeWireTube([new THREE.Vector3(-3.3, 1.15, 0), res.group.getTerminalWorldPosition("A")], 0.055, 0xf97316, 0x9a3412, 0.28);
     const w2 = makeWireTube([res.group.getTerminalWorldPosition("B"), new THREE.Vector3(-0.65, 1.15, 0)], 0.055, 0xf59e0b, 0x92400e, 0.24);
-    const w3 = makeWireTube([new THREE.Vector3(0.65, 1.15, 0), new THREE.Vector3(1.77, 1.15, 0)], 0.055, 0x22c55e, 0x15803d, 0.24);
-    const w4 = makeWireTube([new THREE.Vector3(2.43, 1.15, 0), new THREE.Vector3(3.3, 1.15, 0), new THREE.Vector3(3.3, -0.15, 0), new THREE.Vector3(-3.3, -0.15, 0), new THREE.Vector3(-3.3, 1.15, 0)], 0.055, 0x38bdf8, 0x0369a1, 0.24);
+    const w3 = makeWireTube([new THREE.Vector3(0.65, 1.15, 0), new THREE.Vector3(1.8, 1.15, 0)], 0.055, 0x22c55e, 0x15803d, 0.24);
+    const w4 = makeWireTube([new THREE.Vector3(2.4, 1.15, 0), new THREE.Vector3(3.3, 1.15, 0), new THREE.Vector3(3.3, -0.15, 0), new THREE.Vector3(-3.3, -0.15, 0), new THREE.Vector3(-3.3, 1.15, 0)], 0.055, 0x38bdf8, 0x0369a1, 0.24);
     this.root.add(w1.mesh, w2.mesh, w3.mesh, w4.mesh);
 
     [
@@ -1600,8 +1546,8 @@ export class Electro3DEngine {
       res.group.getTerminalWorldPosition("B"),
       new THREE.Vector3(-0.65, 1.15, 0),
       new THREE.Vector3(0.65, 1.15, 0),
-      new THREE.Vector3(1.77, 1.15, 0),
-      new THREE.Vector3(2.43, 1.15, 0),
+      new THREE.Vector3(1.8, 1.15, 0),
+      new THREE.Vector3(2.4, 1.15, 0),
       new THREE.Vector3(3.3, 1.15, 0)
     ].forEach((p) => this.root.add(createBindingNode(p, 0xe0b553, 0.078)));
 
@@ -1616,6 +1562,7 @@ export class Electro3DEngine {
 
     return {
       update: (dt, t, s) => {
+        res.setValue(s.R || 30);
         const resBoost = s.isResonant ? 2.1 : 1.0;
         const speed = Math.min(0.9, ((s.I || 0.2) * 0.22 + 0.08) * resBoost);
         eFlow.items.forEach((e) => {
@@ -1631,31 +1578,34 @@ export class Electro3DEngine {
   /* ================= 12. DIODE & HALF-WAVE RECTIFIER ================= */
   buildDiodeRectifier() {
     this.defaultCamPos.set(0, 3.6, 9.6);
-    // Cylindrical silicon diode body + silver cathode band
-    const body = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.32, 0.32, 1.35, 28),
-      new THREE.MeshPhysicalMaterial({ color: 0x1f2937, metalness: 0.25, roughness: 0.3, clearcoat: 0.5 })
+    const src = new THREE.Vector3(-3.0, 2.2, 0);
+    const srcLow = new THREE.Vector3(-3.0, 1.2, 0);
+    const an = new THREE.Vector3(-0.85, 2.2, 0);
+    const ka = new THREE.Vector3(0.85, 2.2, 0);
+    this.root.add(createDiode(an, ka, { radius: 0.27, length: 1.0 }).group);
+    const load = createResistor(1.0, 0.2, 100);
+    load.group.rotation.z = -Math.PI / 2;
+    load.group.position.set(2.6, 1.28, 0);
+    this.root.add(load.group);
+    const lt = load.group.getTerminalWorldPosition("A");
+    const lb = load.group.getTerminalWorldPosition("B");
+    this.root.add(
+      makeWireTube([src, an], 0.052, 0xf59e0b, 0x92400e, 0.28).mesh,
+      makeWireTube([ka, new THREE.Vector3(2.6, 2.2, 0), lt], 0.052, 0x22c55e, 0x15803d, 0.3).mesh,
+      makeWireTube([lb, new THREE.Vector3(2.6, 0.36, 0), new THREE.Vector3(-3.0, 0.36, 0), srcLow], 0.052, 0x38bdf8, 0x0369a1, 0.25).mesh
     );
-    body.rotation.z = Math.PI / 2;
-    body.position.set(0, 1.95, 0);
-    const band = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.33, 0.33, 0.18, 28),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.2 })
-    );
-    band.rotation.z = Math.PI / 2;
-    band.position.set(0.42, 1.95, 0);
-    this.root.add(body, band);
+    // AC source symbol
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.05, 14, 48), new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.7, roughness: 0.3 }));
+    ring.position.set(-3.0, 1.7, 0);
+    const sine = [];
+    for (let k = 0; k <= 40; k++) sine.push(new THREE.Vector3(-3.3 + (k / 40) * 0.6, 1.7 + Math.sin((k / 40) * Math.PI * 2) * 0.17, 0));
+    this.root.add(ring, new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sine), 60, 0.028, 8, false), makeGlowMaterial(0xfbbf24, 1.2)));
+    this.root.add(rod(src, new THREE.Vector3(-3.0, 2.16, 0), 0.04, ring.material), rod(srcLow, new THREE.Vector3(-3.0, 1.24, 0), 0.04, ring.material));
+    [an, ka, lt, lb].forEach((p) => this.root.add(createBindingNode(p, 0xe0b553, 0.082, false)));
 
-    const wIn = makeWireTube([new THREE.Vector3(-2.6, 1.95, 0), new THREE.Vector3(-0.68, 1.95, 0)], 0.055, 0xf59e0b, 0x92400e, 0.28);
-    const wOut = makeWireTube([new THREE.Vector3(0.68, 1.95, 0), new THREE.Vector3(2.6, 1.95, 0)], 0.055, 0x22c55e, 0x15803d, 0.3);
-    this.root.add(wIn.mesh, wOut.mesh);
-    [new THREE.Vector3(-0.68, 1.95, 0), new THREE.Vector3(0.68, 1.95, 0)].forEach((p) => {
-      this.root.add(createBindingNode(p, 0xe0b553, 0.085));
-    });
-
-    const lblD = makeSpriteLabel("Diode (Si 0.7V)", "#e2e8f0"); lblD.position.set(0, 2.75, 0);
-    const lblAC = makeSpriteLabel("AC Input", "#fbbf24"); lblAC.position.set(-2.3, 1.25, 0);
-    const lblDC = makeSpriteLabel("Rectified DC", "#4ade80"); lblDC.position.set(2.3, 1.25, 0);
+    const lblD = makeSpriteLabel("Diode (Si 0.7V)", "#e2e8f0"); lblD.position.set(0, 2.95, 0);
+    const lblAC = makeSpriteLabel("AC Input", "#fbbf24"); lblAC.position.set(-3.0, 2.85, 0);
+    const lblDC = makeSpriteLabel("Load R → DC", "#4ade80"); lblDC.position.set(2.6, 2.85, 0);
     this.root.add(lblD, lblAC, lblDC);
 
     const count = 42;
@@ -1674,14 +1624,15 @@ export class Electro3DEngine {
 
     return {
       update: (dt, t, s) => {
-        const amp = 0.35 + Math.min(0.65, ((s.Vrms || 12) / 24) * 0.65);
+        const amp = 0.18 + Math.min(0.24, ((s.Vrms || 12) / 24) * 0.24);
+        load.setValue(s.R || 100);
         for (let i = 0; i < count; i++) {
           const frac = i / (count - 1);
           const phase = frac * Math.PI * 4 - t * 3.2;
-          const xAc = -3.8 + frac * 3.2;
-          const xDc = 0.6 + frac * 3.2;
-          acBeads[i].position.set(xAc, 0.25 + Math.sin(phase) * amp, 0);
-          dcBeads[i].position.set(xDc, 0.25 + Math.max(0, Math.sin(phase)) * amp, 0);
+          const xAc = -3.2 + frac * 2.8;
+          const xDc = 0.4 + frac * 2.8;
+          acBeads[i].position.set(xAc, -0.2 + Math.sin(phase) * amp, 0);
+          dcBeads[i].position.set(xDc, -0.2 + Math.max(0, Math.sin(phase)) * amp, 0);
         }
       }
     };
@@ -1689,44 +1640,60 @@ export class Electro3DEngine {
 
   /* ================= 13. FULL-WAVE BRIDGE RECTIFIER ================= */
   buildBridgeRectifier() {
-    this.defaultCamPos.set(0, 3.8, 9.8);
-    const makeDiode = (a, b, color) => {
-      const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
-      const dir = new THREE.Vector3().subVectors(b, a);
-      const mat = new THREE.MeshPhysicalMaterial({ color: 0x1f2937, emissive: color, emissiveIntensity: 0.15, roughness: 0.3, clearcoat: 0.5 });
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.75, 22), mat);
-      body.position.copy(mid);
-      body.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
-      const wire = makeWireTube([a, b], 0.048, 0x64748b);
-      this.root.add(wire.mesh, body);
-      return mat;
+    this.defaultCamPos.set(0, 3.8, 10.2);
+    const V = (x, y) => new THREE.Vector3(x, y, 0);
+    const top = V(-0.6, 2.5), bot = V(-0.6, -0.1), left = V(-2.1, 1.2), right = V(0.9, 1.2);
+    // anode -> cathode; D1 + D2 conduct on the positive half-cycle, D3 + D4 on the negative
+    const diode = (a, k) => {
+      const d = createDiode(a, k, { radius: 0.19, length: 0.78 });
+      this.root.add(d.group);
+      return d.material;
     };
+    const d1 = diode(left, top), d2 = diode(bot, right), d3 = diode(bot, left), d4 = diode(right, top);
+    d1.emissive.setHex(0x22c55e); d2.emissive.setHex(0x22c55e);
+    d3.emissive.setHex(0x38bdf8); d4.emissive.setHex(0x38bdf8);
 
-    const top = new THREE.Vector3(0, 2.3, 0);
-    const bot = new THREE.Vector3(0, -0.1, 0);
-    const left = new THREE.Vector3(-1.85, 1.1, 0);
-    const right = new THREE.Vector3(1.85, 1.1, 0);
+    const load = createResistor(1.3, 0.22, 100);
+    load.group.rotation.z = -Math.PI / 2;
+    load.group.position.set(2.7, 1.2, 0);
+    this.root.add(load.group);
+    const lt = load.group.getTerminalWorldPosition("A");
+    const lb = load.group.getTerminalWorldPosition("B");
+    const acA = V(-3.4, 1.2);
+    const acB = new THREE.Vector3(-3.4, 1.2, -1.1);
+    const plus = makeWireTube([top, V(2.7, 2.5), lt], 0.052, 0xf97316, 0x9a3412, 0.28);
+    const minus = makeWireTube([lb, V(2.7, -0.1), bot], 0.052, 0x38bdf8, 0x0369a1, 0.25);
+    this.root.add(
+      plus.mesh, minus.mesh,
+      makeWireTube([acA, left], 0.052, 0xfbbf24, 0x92400e, 0.24).mesh,
+      makeWireTube([acB, new THREE.Vector3(0.9, 1.2, -1.1), right], 0.052, 0xa78bfa, 0x6d28d9, 0.24).mesh
+    );
+    [top, bot, left, right].forEach((p) => this.root.add(createBindingNode(p, 0xe0b553, 0.11, p !== top)));
+    [acA, acB, lt, lb].forEach((p) => this.root.add(createBindingNode(p, 0xe0b553, 0.09, p === acA || p === acB)));
 
-    const d1 = makeDiode(left, top, 0x22c55e);
-    const d2 = makeDiode(bot, right, 0x22c55e);
-    const d3 = makeDiode(bot, left, 0x38bdf8);
-    const d4 = makeDiode(right, top, 0x38bdf8);
+    const label = (text, color, x, y, z = 0) => {
+      const l = makeSpriteLabel(text, color);
+      l.position.set(x, y, z);
+      this.root.add(l);
+    };
+    label("+ DC Out", "#fb923c", -0.6, 3.1);
+    label("− DC Out", "#38bdf8", -0.6, -0.55);
+    label("AC ~", "#fbbf24", -3.4, 1.85);
+    label("Load R", "#4ade80", 2.7, 3.1);
 
-    [top, bot, left, right].forEach((p) => this.root.add(createBindingNode(p, 0xe0b553, 0.11)));
-
-    const lT = makeSpriteLabel("+ DC Out", "#4ade80"); lT.position.set(0, 2.95, 0);
-    const lB = makeSpriteLabel("− DC Out", "#38bdf8"); lB.position.set(0, -0.7, 0);
-    const lAC = makeSpriteLabel("AC Bridge", "#fbbf24"); lAC.position.set(0, 1.1, 0.3);
-    this.root.add(lT, lB, lAC);
+    const flow = createElectrons(8, 0xfbbf24, 0.075);
+    this.root.add(flow.group);
 
     return {
       update: (dt, t, s) => {
-        const half = Math.sin(t * ((s.f || 50) / 15));
-        const posActive = half >= 0;
-        d1.emissiveIntensity = posActive ? 1.8 : 0.05;
-        d2.emissiveIntensity = posActive ? 1.8 : 0.05;
-        d3.emissiveIntensity = !posActive ? 1.8 : 0.05;
-        d4.emissiveIntensity = !posActive ? 1.8 : 0.05;
+        load.setValue(s.R || 100);
+        const positive = Math.sin(t * ((s.f || 50) / 15)) >= 0;
+        d1.emissiveIntensity = d2.emissiveIntensity = positive ? 0.9 : 0;
+        d3.emissiveIntensity = d4.emissiveIntensity = positive ? 0 : 0.9;
+        flow.items.forEach((e) => {
+          e.t = (e.t + 0.35 * dt) % 1;
+          e.mesh.position.copy(plus.curve.getPointAt(e.t));
+        });
       }
     };
   }
@@ -1734,36 +1701,40 @@ export class Electro3DEngine {
   /* ================= 14. CAPACITOR FILTERING ================= */
   buildCapFilter() {
     this.defaultCamPos.set(0, 3.6, 9.4);
-    const capBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.65, 0.65, 2.0, 32),
-      new THREE.MeshPhysicalMaterial({ color: 0x1d4ed8, metalness: 0.35, roughness: 0.25, clearcoat: 0.65 })
-    );
-    capBody.position.set(-1.1, 1.0, 0);
-    const capTop = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.62, 0.62, 0.1, 32),
-      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, map: sharedMetalTex, metalness: 0.88, roughness: 0.22 })
-    );
-    capTop.position.set(-1.1, 2.02, 0);
-    const rLoad = createResistor(1.3, 0.22);
-    rLoad.group.rotation.z = Math.PI / 2;
-    rLoad.group.position.set(1.35, 1.0, 0);
-    this.root.add(capBody, capTop, rLoad.group);
+    const cap = createElectrolytic(0.62, 1.55);
+    cap.position.set(-1.1, 1.0, 0);
+    const rLoad = createResistor(1.3, 0.22, 220);
+    rLoad.group.rotation.z = -Math.PI / 2;
+    rLoad.group.position.set(1.05, 1.0, 0);
+    this.root.add(cap, rLoad.group);
+    const lt = rLoad.group.getTerminalWorldPosition("A");
+    const lb = rLoad.group.getTerminalWorldPosition("B");
 
-    const topBus = makeWireTube([new THREE.Vector3(-2.6, 2.2, 0), new THREE.Vector3(1.35, 2.2, 0), new THREE.Vector3(1.35, 1.85, 0)], 0.055, 0xf97316, 0x9a3412, 0.25);
-    const botBus = makeWireTube([new THREE.Vector3(-2.6, -0.2, 0), new THREE.Vector3(1.35, -0.2, 0), new THREE.Vector3(1.35, 0.15, 0)], 0.055, 0x38bdf8, 0x0369a1, 0.25);
-    this.root.add(topBus.mesh, botBus.mesh);
+    const topIn = new THREE.Vector3(-2.9, 2.3, 0), botIn = new THREE.Vector3(-2.9, -0.3, 0);
+    const capTopNode = new THREE.Vector3(-1.1, 2.3, 0), capBotNode = new THREE.Vector3(-1.1, -0.3, 0);
+    this.root.add(
+      makeWireTube([topIn, new THREE.Vector3(1.05, 2.3, 0), lt], 0.055, 0xf97316, 0x9a3412, 0.25).mesh,
+      makeWireTube([botIn, new THREE.Vector3(1.05, -0.3, 0), lb], 0.055, 0x38bdf8, 0x0369a1, 0.25).mesh,
+      rod(capTopNode, new THREE.Vector3(-1.1, 1.75, 0), 0.042, new THREE.MeshStandardMaterial({ color: 0xd7dee8, metalness: 0.9, roughness: 0.25 })),
+      rod(capBotNode, new THREE.Vector3(-1.1, 0.25, 0), 0.042, new THREE.MeshStandardMaterial({ color: 0xd7dee8, metalness: 0.9, roughness: 0.25 }))
+    );
+    [topIn, botIn, capTopNode, capBotNode, lt, lb].forEach((p) => this.root.add(createBindingNode(p, 0xe0b553, 0.09, p === botIn)));
 
     const glowMat = makeGlowMaterial(0x22c55e, 1.2);
     const rippleBar = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1, 0.55), glowMat);
-    rippleBar.position.set(2.5, -0.3, 0);
+    rippleBar.position.set(2.45, -0.3, 0);
     this.root.add(rippleBar);
 
     const lC = makeSpriteLabel("Filter Cap (C)", "#38bdf8"); lC.position.set(-1.1, 2.7, 0);
     const lR = makeSpriteLabel("Load R", "#fbbf24"); lR.position.set(1.35, 2.7, 0);
-    this.root.add(lC, lR);
+    const lO = makeSpriteLabel("V_out", "#4ade80"); lO.position.set(2.6, 2.1, 0);
+    this.root.add(lC, lR, lO);
+    lC.position.set(-1.1, 2.85, 0);
+    lR.position.set(1.05, 2.85, 0);
 
     return {
       update: (dt, t, s) => {
+        rLoad.setValue(s.R || 220);
         const rip = Math.min(1, (s.ripplePct || 5) / 40);
         const h = Math.max(0.2, (1 - rip * 0.65) * 2.2 + Math.sin(t * 6.0) * rip * 0.35);
         rippleBar.scale.y = h;
@@ -1775,23 +1746,22 @@ export class Electro3DEngine {
   /* ================= 15. ZENER VOLTAGE REGULATOR ================= */
   buildZenerRegulator() {
     this.defaultCamPos.set(0, 3.6, 9.4);
-    const rs = createResistor(1.3, 0.22); rs.group.position.set(-1.55, 1.85, 0);
-    const rl = createResistor(1.3, 0.22); rl.group.rotation.z = Math.PI / 2; rl.group.position.set(1.75, 0.85, 0);
-    const zBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.26, 0.26, 1.0, 26),
-      new THREE.MeshPhysicalMaterial({ color: 0xd97706, emissive: 0xf59e0b, emissiveIntensity: 0.4, roughness: 0.25, clearcoat: 0.55 })
-    );
-    zBody.position.set(0.2, 0.85, 0);
-    this.root.add(rs.group, rl.group, zBody);
+    const rs = createResistor(1.3, 0.22, 150); rs.group.position.set(-1.55, 1.85, 0);
+    const rl = createResistor(1.1, 0.22, 330); rl.group.rotation.z = -Math.PI / 2; rl.group.position.set(1.75, 0.85, 0);
+    // reverse biased: anode on the bottom rail, cathode (band) on the top rail
+    const zener = createDiode(new THREE.Vector3(0.2, -0.15, 0), new THREE.Vector3(0.2, 1.85, 0), { bodyColor: 0xd9641e, bandColor: 0x111827, radius: 0.24, length: 0.9 });
+    const zBody = { material: zener.material };
+    zBody.material.emissive.setHex(0xf59e0b);
+    this.root.add(rs.group, rl.group, zener.group);
+    const inTop = new THREE.Vector3(-2.8, 1.85, 0), inBot = new THREE.Vector3(-2.8, -0.15, 0);
+    this.root.add(createBindingNode(inTop, 0xe0b553, 0.09, false), createBindingNode(inBot, 0xe0b553, 0.09));
 
-    const railTop = makeWireTube([new THREE.Vector3(-2.8, 1.85, 0), new THREE.Vector3(1.75, 1.85, 0)], 0.055, 0xf97316, 0x9a3412, 0.26);
-    const railBot = makeWireTube([new THREE.Vector3(-2.8, -0.15, 0), new THREE.Vector3(1.75, -0.15, 0)], 0.055, 0x38bdf8, 0x0369a1, 0.26);
-    const legZ = makeWireTube([new THREE.Vector3(0.2, 1.85, 0), new THREE.Vector3(0.2, -0.15, 0)], 0.05, 0xfbbf24);
-    const legL = makeWireTube([new THREE.Vector3(1.75, 1.85, 0), new THREE.Vector3(1.75, -0.15, 0)], 0.05, 0x22c55e);
-    this.root.add(railTop.mesh, railBot.mesh, legZ.mesh, legL.mesh);
+    const railTop = makeWireTube([rs.group.getTerminalWorldPosition("B"), new THREE.Vector3(1.75, 1.85, 0), rl.group.getTerminalWorldPosition("A")], 0.055, 0xf97316, 0x9a3412, 0.26);
+    const railBot = makeWireTube([inBot, new THREE.Vector3(1.75, -0.15, 0), rl.group.getTerminalWorldPosition("B")], 0.055, 0x38bdf8, 0x0369a1, 0.26);
+    this.root.add(railTop.mesh, railBot.mesh, makeWireTube([inTop, rs.group.getTerminalWorldPosition("A")], 0.055, 0xf97316, 0x9a3412, 0.26).mesh);
 
     [new THREE.Vector3(0.2, 1.85, 0), new THREE.Vector3(0.2, -0.15, 0), new THREE.Vector3(1.75, 1.85, 0), new THREE.Vector3(1.75, -0.15, 0)].forEach((p) => {
-      this.root.add(createBindingNode(p, 0xe0b553, 0.085));
+      this.root.add(createBindingNode(p, 0xe0b553, 0.085, p.y < 0));
     });
 
     const lRs = makeSpriteLabel("R_s", "#fbbf24"); lRs.position.set(-1.55, 2.55, 0);
@@ -1801,8 +1771,10 @@ export class Electro3DEngine {
 
     return {
       update: (dt, t, s) => {
-        zBody.material.emissiveIntensity = s.regulating ? 0.9 + Math.sin(t * 4) * 0.25 : 0.05;
-        zBody.material.color.setHex(s.regulating ? 0xf59e0b : 0x64748b);
+        rs.setValue(s.Rs || 150);
+        rl.setValue(s.Rl || 330);
+        zBody.material.emissiveIntensity = s.regulating ? 0.45 + Math.sin(t * 4) * 0.15 : 0;
+        zBody.material.color.setHex(s.regulating ? 0xd9641e : 0x64748b);
       }
     };
   }
@@ -1810,29 +1782,55 @@ export class Electro3DEngine {
   /* ================= 16. DC MOTOR & BACK-EMF ================= */
   buildDcMotor() {
     this.defaultCamPos.set(2.4, 3.2, 8.2);
-    // Stator poles (North red / South blue)
-    const nPole = new THREE.Mesh(
-      new THREE.BoxGeometry(0.9, 1.8, 1.8),
-      new THREE.MeshPhysicalMaterial({ color: 0xe11d48, metalness: 0.35, roughness: 0.3, clearcoat: 0.4 })
-    );
-    nPole.position.set(-1.65, 0.9, 0);
-    const sPole = new THREE.Mesh(
-      new THREE.BoxGeometry(0.9, 1.8, 1.8),
-      new THREE.MeshPhysicalMaterial({ color: 0x2563eb, metalness: 0.35, roughness: 0.3, clearcoat: 0.4 })
-    );
-    sPole.position.set(1.65, 0.9, 0);
-    this.root.add(nPole, sPole);
+    // Stator: steel yoke ring with two curved permanent magnets
+    const steel = new THREE.MeshStandardMaterial({ color: 0x55637a, metalness: 0.8, roughness: 0.38 });
+    const yoke = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.16, 18, 80), steel);
+    yoke.position.set(0, 0.9, -0.35);
+    yoke.castShadow = true;
+    this.root.add(yoke);
+    const magnet = (start, color) => {
+      const shape = new THREE.Shape();
+      shape.absarc(0, 0, 1.3, start, start + Math.PI * 0.62, false);
+      shape.absarc(0, 0, 0.86, start + Math.PI * 0.62, start, true);
+      const mesh = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(shape, { depth: 1.1, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2, curveSegments: 40 }),
+        new THREE.MeshPhysicalMaterial({ color, roughness: 0.34, clearcoat: 0.6 })
+      );
+      mesh.position.set(0, 0.9, -0.75);
+      mesh.castShadow = true;
+      this.root.add(mesh);
+    };
+    magnet(Math.PI * 0.69, 0xd61f45);
+    magnet(-Math.PI * 0.31, 0x1f5fd6);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.24, 1.3), steel);
+    base.position.set(0, BENCH_Y + 0.12, -0.3);
+    base.castShadow = true;
+    this.root.add(base);
+
+    // Brushes feeding the commutator, with supply leads
+    const carbon = new THREE.MeshStandardMaterial({ color: 0x20242c, roughness: 0.8 });
+    [[-1, 0xf97316, "+"], [1, 0x38bdf8, "−"]].forEach(([side, color, sign]) => {
+      const brush = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.2), carbon);
+      brush.position.set(side * 0.47, 0.9, 1.05);
+      const end = new THREE.Vector3(side * 2.4, -0.35, 1.05);
+      this.root.add(brush, makeWireTube([new THREE.Vector3(side * 0.6, 0.9, 1.05), new THREE.Vector3(side * 1.75, 0.9, 1.05), new THREE.Vector3(side * 1.75, -0.35, 1.05), end], 0.05, color).mesh);
+      this.root.add(createBindingNode(end, 0xe0b553, 0.1));
+      const label = makeSpriteLabel(sign, side < 0 ? "#fb923c" : "#38bdf8");
+      label.position.set(side * 2.4, 0.2, 1.05);
+      label.scale.multiplyScalar(0.7);
+      this.root.add(label);
+    });
 
     // Spinning rotor assembly + shaft + fan indicator
     const rotor = new THREE.Group();
     rotor.position.set(0, 0.9, 0);
     const core = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.68, 0.68, 1.5, 28),
+      new THREE.CylinderGeometry(0.68, 0.68, 1.3, 40),
       new THREE.MeshStandardMaterial({ color: 0x64748b, map: sharedLamTex, metalness: 0.78, roughness: 0.3 })
     );
     core.rotation.x = Math.PI / 2;
     const coil = new THREE.Mesh(
-      new THREE.BoxGeometry(0.9, 0.42, 1.62),
+      new THREE.BoxGeometry(0.62, 1.42, 1.4),
       new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.9, roughness: 0.2 })
     );
     const shaft = new THREE.Mesh(
@@ -1845,11 +1843,23 @@ export class Electro3DEngine {
       makeGlowMaterial(0x22c55e, 1.3)
     );
     marker.position.set(0, 0.3, 1.48);
-    rotor.add(core, coil, shaft, marker);
+    const commutator = new THREE.Group();
+    for (let k = 0; k < 8; k++) {
+      const segment = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.33, 0.33, 0.34, 8, 1, false, (k / 8) * Math.PI * 2, Math.PI / 4 - 0.07),
+        new THREE.MeshStandardMaterial({ color: 0xc8803c, metalness: 0.9, roughness: 0.28 })
+      );
+      segment.rotation.x = Math.PI / 2;
+      segment.position.z = 1.05;
+      commutator.add(segment);
+    }
+    marker.position.set(0, 0.34, 1.5);
+    marker.scale.y = 0.5;
+    rotor.add(core, coil, shaft, marker, commutator);
     this.root.add(rotor);
 
-    const lN = makeSpriteLabel("N", "#fb7185"); lN.position.set(-1.65, 2.25, 0);
-    const lS = makeSpriteLabel("S", "#38bdf8"); lS.position.set(1.65, 2.25, 0);
+    const lN = makeSpriteLabel("N", "#fb7185"); lN.position.set(-1.9, 2.3, 0);
+    const lS = makeSpriteLabel("S", "#38bdf8"); lS.position.set(1.9, 2.3, 0);
     this.root.add(lN, lS);
 
     return {
@@ -1874,21 +1884,24 @@ export class Electro3DEngine {
     const l3 = makeSpriteLabel("L3", "#38bdf8"); l3.position.set(2.35, -0.35, 0);
     this.root.add(l1, l2, l3);
 
-    const col = mode === "delta" ? 0xf59e0b : 0x22c55e;
-    if (mode === "delta") {
-      this.root.add(makeWireTube([p1, p2], 0.068, col, col, 0.35).mesh);
-      this.root.add(makeWireTube([p2, p3], 0.068, col, col, 0.35).mesh);
-      this.root.add(makeWireTube([p3, p1], 0.068, col, col, 0.35).mesh);
-      const lbl = makeSpriteLabel("Delta (Δ) — Full Power", "#fbbf24"); lbl.position.set(0, 0.55, 0.2);
-      this.root.add(lbl);
+    const delta = mode === "delta";
+    const color = delta ? 0xf59e0b : 0x22c55e;
+    const winding = (a, b) => {
+      const dir = new THREE.Vector3().subVectors(b, a);
+      const from = a.clone().addScaledVector(dir, 0.12);
+      const to = b.clone().addScaledVector(dir, -0.12);
+      this.root.add(makeWireTube([a, from], 0.06, color, color, 0.2).mesh, makeWireTube([to, b], 0.06, color, color, 0.2).mesh);
+      this.root.add(createCoil(from, to, { turns: 10, radius: 0.22, wire: 0.038, color: delta ? 0xe8962e : 0x35b56a, lead: 0.1 }));
+    };
+    if (delta) {
+      winding(p1, p2); winding(p2, p3); winding(p3, p1);
     } else {
       this.root.add(createBindingNode(center, 0x38bdf8, 0.16));
-      this.root.add(makeWireTube([p1, center], 0.068, col, col, 0.35).mesh);
-      this.root.add(makeWireTube([p2, center], 0.068, col, col, 0.35).mesh);
-      this.root.add(makeWireTube([p3, center], 0.068, col, col, 0.35).mesh);
-      const lbl = makeSpriteLabel("Star (Y) — Soft Start", "#4ade80"); lbl.position.set(0, -0.9, 0.2);
-      this.root.add(lbl);
+      winding(p1, center); winding(p2, center); winding(p3, center);
     }
+    const lbl = makeSpriteLabel(delta ? "Delta (Δ) — Full Power" : "Star (Y) — Soft Start", delta ? "#fbbf24" : "#4ade80");
+    lbl.position.set(0, delta ? -0.78 : -0.6, 0.6);
+    this.root.add(lbl);
     return { update: () => {} };
   }
 
@@ -1906,7 +1919,7 @@ export class Electro3DEngine {
     // Tilted photovoltaic panel assembly
     const panelGroup = new THREE.Group();
     panelGroup.position.set(0, 0.85, 0);
-    panelGroup.rotation.x = -0.45;
+    panelGroup.rotation.x = 0.5; // face the sun and the viewer
     const frame = new THREE.Mesh(
       new THREE.BoxGeometry(3.8, 0.14, 2.3),
       new THREE.MeshStandardMaterial({ color: 0xd0dce9, map: sharedMetalTex, metalness: 0.88, roughness: 0.24 })
@@ -1921,6 +1934,29 @@ export class Electro3DEngine {
     });
     const cells = new THREE.Mesh(new THREE.BoxGeometry(3.55, 0.16, 2.05), cellMat);
     panelGroup.add(frame, cells);
+    const grid = new THREE.MeshStandardMaterial({ color: 0xc5d3e8, metalness: 0.8, roughness: 0.35 });
+    for (let k = 1; k < 8; k++) {
+      const line = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.006, 2.05), grid);
+      line.position.set(-1.775 + (k * 3.55) / 8, 0.083, 0);
+      panelGroup.add(line);
+    }
+    for (let k = 1; k < 4; k++) {
+      const line = new THREE.Mesh(new THREE.BoxGeometry(3.55, 0.006, 0.025), grid);
+      line.position.set(0, 0.083, -1.025 + (k * 2.05) / 4);
+      panelGroup.add(line);
+    }
+    const bulb = createBulb();
+    bulb.group.position.set(2.9, -0.35, 1.0);
+    this.root.add(bulb.group);
+    const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.44, 0.36, 32), new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.4 }));
+    holder.position.set(2.9, -0.57, 1.0);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.36, 0.34), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 }));
+    box.position.set(0, 0.45, 0.14);
+    this.root.add(holder, box);
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const red = makeWireTube([V(0.18, 0.4, 0.3), V(0.18, -0.6, 0.6), V(1.4, -0.66, 0.85), V(2.62, -0.55, 0.85)], 0.045, 0xf97316);
+    const blue = makeWireTube([V(-0.18, 0.4, 0.3), V(-0.18, -0.64, 1.3), V(1.6, -0.66, 1.45), V(2.62, -0.57, 1.15)], 0.045, 0x38bdf8);
+    this.root.add(red.mesh, blue.mesh);
     this.root.add(panelGroup);
 
     // Sun orb
@@ -1940,6 +1976,9 @@ export class Electro3DEngine {
         cellMat.emissiveIntensity = 0.08 + gNorm * 0.65;
         sunMat.emissiveIntensity = 0.5 + gNorm * 2.2;
         sunLight.intensity = 0.5 + gNorm * 3.5;
+        bulb.glassMat.emissiveIntensity = 0.15 + gNorm * 1.6;
+        bulb.filamentMat.emissiveIntensity = 0.4 + gNorm * 2.4;
+        bulb.light.intensity = gNorm * 3;
         sun.scale.setScalar(0.7 + gNorm * 0.4);
       }
     };
@@ -1951,8 +1990,10 @@ export class Electro3DEngine {
     const rawDt = Math.min(0.05, this.clock.getDelta());
     const dt = this.paused ? 0 : rawDt * this.speed;
     if (!this.paused) this.simTime += dt;
+    // Another view is open: don't keep the GPU busy drawing a hidden scene
+    if (!this.renderer.domElement.offsetParent) return;
     if (this.sceneObj?.update) {
-      this.sceneObj.update(dt, this.simTime, this.state);
+      this.sceneObj.update(dt, this.simTime, this.tools?.open ? openState(this.state) : this.state);
     }
     this.controls.update();
     this.renderer.render(this.scene, this.camera);

@@ -1,28 +1,29 @@
-// Electro3D Lab 4.0 — Transient Response Laboratory (RC / RL / RLC)
+// Electro3D Lab — Transient Response Laboratory (RC / RL / RLC)
+import { rlcStepVc, rlcWindow } from "./transient-math.js";
+import { tr } from "./i18n/localize.js";
 
 export function renderTransientView(container, lang) {
-  const isFr = lang === "fr";
   container.innerHTML = `
     <div class="tools-shell">
       <div class="tools-header">
-        <h2>${isFr ? "Laboratoire de réponse transitoire (RC / RL / RLC)" : "Transient Response Laboratory (RC / RL / RLC)"}</h2>
-        <p>${isFr ? "Simulation temporelle réelle (charge/décharge RC, échelon RL et réponse RLC amortie)." : "Real time-domain numerical simulation for RC charging/discharging, RL step response, and RLC transient damping."}</p>
+        <h2>${tr(lang, "Transient Response Laboratory (RC / RL / RLC)", "Laboratoire de réponse transitoire (RC / RL / RLC)")}</h2>
+        <p>${tr(lang, "Time-domain simulation for RC charging/discharging, RL step response, and RLC transient damping.", "Simulation temporelle (charge/décharge RC, échelon RL et réponse RLC amortie).")}</p>
       </div>
 
       <div class="tools-grid">
         <section class="tool-card" style="grid-column: 1 / -1;">
           <div class="tool-card-head">
-            <h3 id="tr-lab-title">${isFr ? "Circuit RC — Charge" : "RC Circuit — Charging"}</h3>
+            <h3 id="tr-lab-title">${tr(lang, "RC Circuit — Charging", "Circuit RC — Charge")}</h3>
             <div class="mode-toggle" style="grid-template-columns: repeat(4, auto);">
-              <button type="button" class="mode-btn active" data-tmode="rc_charge">RC ${isFr ? "Charge" : "Charge"}</button>
-              <button type="button" class="mode-btn" data-tmode="rc_discharge">RC ${isFr ? "Décharge" : "Discharge"}</button>
-              <button type="button" class="mode-btn" data-tmode="rl_step">RL ${isFr ? "Échelon" : "Step"}</button>
-              <button type="button" class="mode-btn" data-tmode="rlc_step">RLC ${isFr ? "Réponse" : "Step"}</button>
+              <button type="button" class="mode-btn active" data-tmode="rc_charge">RC ${tr(lang, "Charge", "Charge")}</button>
+              <button type="button" class="mode-btn" data-tmode="rc_discharge">RC ${tr(lang, "Discharge", "Décharge")}</button>
+              <button type="button" class="mode-btn" data-tmode="rl_step">RL ${tr(lang, "Step", "Échelon")}</button>
+              <button type="button" class="mode-btn" data-tmode="rlc_step">RLC ${tr(lang, "Step", "Réponse")}</button>
             </div>
           </div>
 
           <div class="tool-form" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));">
-            <label>${isFr ? "Source V_s (V)" : "Supply V_s (V)"} <input id="tl-v" type="number" min="1" max="100" step="1" value="12" /></label>
+            <label>${tr(lang, "Supply V_s (V)", "Source V_s (V)")} <input id="tl-v" type="number" min="1" max="100" step="1" value="12" /></label>
             <label>R (Ω) <input id="tl-r" type="number" min="1" max="10000" step="10" value="100" /></label>
             <label>C (µF) <input id="tl-c" type="number" min="1" max="2000" step="10" value="220" /></label>
             <label>L (mH) <input id="tl-l" type="number" min="1" max="2000" step="10" value="200" /></label>
@@ -86,12 +87,12 @@ export function renderTransientView(container, lang) {
         ptsV.push({ t, y: vc });
       }
       $("tr-lab-title").textContent = mode === "rc_charge"
-        ? (isFr ? "Circuit RC — Charge" : "RC Circuit — Charging")
-        : (isFr ? "Circuit RC — Décharge" : "RC Circuit — Discharging");
+        ? (tr(lang, "RC Circuit — Charging", "Circuit RC — Charge"))
+        : (tr(lang, "RC Circuit — Discharging", "Circuit RC — Décharge"));
       infoHtml = `
         <div class="tool-res-row"><span>τ = R × C</span><strong>${(tau * 1000).toFixed(2)} ms</strong></div>
-        <div class="tool-res-row"><span>${isFr ? "Durée simulée (5τ)" : "Duration (5τ)"}</span><strong>${(tEnd * 1000).toFixed(2)} ms</strong></div>
-        <div class="tool-res-row"><span>${isFr ? "Énergie max ½CV²" : "Max Energy ½CV²"}</span><strong>${(0.5 * C * Vs * Vs * 1000).toFixed(2)} mJ</strong></div>
+        <div class="tool-res-row"><span>${tr(lang, "Duration (5τ)", "Durée simulée (5τ)")}</span><strong>${(tEnd * 1000).toFixed(2)} ms</strong></div>
+        <div class="tool-res-row"><span>${tr(lang, "Max Energy ½CV²", "Énergie max ½CV²")}</span><strong>${(0.5 * C * Vs * Vs * 1000).toFixed(2)} mJ</strong></div>
       `;
     } else if (mode === "rl_step") {
       const tau = L / R;
@@ -102,45 +103,31 @@ export function renderTransientView(container, lang) {
         const t = (tEnd * i) / steps;
         ptsV.push({ t, y: Imax * (1 - Math.exp(-t / tau)) });
       }
-      $("tr-lab-title").textContent = isFr ? "Circuit RL — Échelon de courant" : "RL Circuit — Current Step Response";
+      $("tr-lab-title").textContent = tr(lang, "RL Circuit — Current Step Response", "Circuit RL — Échelon de courant");
       infoHtml = `
         <div class="tool-res-row"><span>τ = L / R</span><strong>${(tau * 1000).toFixed(2)} ms</strong></div>
         <div class="tool-res-row"><span>I_∞ = V_s / R</span><strong>${(Imax * 1000).toFixed(1)} mA</strong></div>
-        <div class="tool-res-row"><span>${isFr ? "Énergie ½LI²" : "Energy ½LI²"}</span><strong>${(0.5 * L * Imax * Imax * 1000).toFixed(2)} mJ</strong></div>
+        <div class="tool-res-row"><span>${tr(lang, "Energy ½LI²", "Énergie ½LI²")}</span><strong>${(0.5 * L * Imax * Imax * 1000).toFixed(2)} mJ</strong></div>
       `;
     } else {
-      // Series RLC numerical integration (RK4 for capacitor voltage Vc)
       const w0 = 1 / Math.sqrt(L * C);
       const zeta = (R / 2) * Math.sqrt(C / L);
-      tEnd = Math.min(0.2, Math.max(0.008, (6 * 2 * Math.PI) / w0));
-      const dt = tEnd / steps;
-      let vc = 0;
-      let ic = 0;
-      maxY = Vs * 1.9;
-      for (let i = 0; i <= steps; i++) {
-        ptsV.push({ t: i * dt, y: vc });
-        // dVc/dt = ic / C ; dIc/dt = (Vs - R*ic - Vc) / L
-        const k1v = ic / C;
-        const k1i = (Vs - R * ic - vc) / L;
-        const k2v = (ic + 0.5 * dt * k1i) / C;
-        const k2i = (Vs - R * (ic + 0.5 * dt * k1i) - (vc + 0.5 * dt * k1v)) / L;
-        const k3v = (ic + 0.5 * dt * k2i) / C;
-        const k3i = (Vs - R * (ic + 0.5 * dt * k2i) - (vc + 0.5 * dt * k2v)) / L;
-        const k4v = (ic + dt * k3i) / C;
-        const k4i = (Vs - R * (ic + dt * k3i) - (vc + dt * k3v)) / L;
-        vc += (dt / 6) * (k1v + 2 * k2v + 2 * k3v + k4v);
-        ic += (dt / 6) * (k1i + 2 * k2i + 2 * k3i + k4i);
+      tEnd = rlcWindow(R, L, C);
+      for (let i = 0; i <= 600; i++) {
+        const t = (tEnd * i) / 600;
+        ptsV.push({ t, y: rlcStepVc(t, Vs, R, L, C) });
       }
+      maxY = Math.max(Vs, ...ptsV.map((p) => p.y)) * 1.08;
       const regime = zeta < 0.98
-        ? (isFr ? "Sous-amorti (oscillant)" : "Underdamped (oscillating)")
+        ? (tr(lang, "Underdamped (oscillating)", "Sous-amorti (oscillant)"))
         : zeta > 1.02
-          ? (isFr ? "Sur-amorti" : "Overdamped")
-          : (isFr ? "Amortissement critique" : "Critically damped");
-      $("tr-lab-title").textContent = isFr ? "Circuit RLC Série — Réponse RK4" : "Series RLC — RK4 Transient Response";
+          ? (tr(lang, "Overdamped", "Sur-amorti"))
+          : (tr(lang, "Critically damped", "Amortissement critique"));
+      $("tr-lab-title").textContent = tr(lang, "Series RLC — Step Response", "Circuit RLC Série — Réponse indicielle");
       infoHtml = `
         <div class="tool-res-row"><span>f₀ = 1/(2π√LC)</span><strong>${(w0 / (2 * Math.PI)).toFixed(1)} Hz</strong></div>
-        <div class="tool-res-row"><span>${isFr ? "Amortissement ζ" : "Damping Ratio ζ"}</span><strong>${zeta.toFixed(3)} (${regime})</strong></div>
-        <div class="tool-res-row"><span>${isFr ? "Méthode numérique" : "Numerical Solver"}</span><strong>RK4 (240 steps)</strong></div>
+        <div class="tool-res-row"><span>${tr(lang, "Damping Ratio ζ", "Amortissement ζ")}</span><strong>${zeta.toFixed(3)} (${regime})</strong></div>
+        <div class="tool-res-row"><span>${tr(lang, "Method", "Méthode")}</span><strong>${tr(lang, "Exact analytical solution", "Solution analytique exacte")}</strong></div>
       `;
     }
 

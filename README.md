@@ -1,111 +1,60 @@
-<div align="center">
+# ⚡ Electro3D Lab
 
-# ⚡ Electro3D Lab 4.2
+[![Tests](https://github.com/BilalLamzouak/Electro3D-Lab/actions/workflows/tests.yml/badge.svg)](https://github.com/BilalLamzouak/Electro3D-Lab/actions/workflows/tests.yml)
+![License: MIT](https://img.shields.io/badge/License-MIT-22c55e)
+![No build step](https://img.shields.io/badge/build-none-38bdf8)
 
-**Interactive 3D Electrical Engineering Virtual Laboratory**
+A virtual electrical engineering and industrial automation lab that runs in the browser, in **English, French and Arabic**.
 
-![Three.js](https://img.shields.io/badge/3D-Three.js%20PBR-000000?style=for-the-badge&logo=three.js&logoColor=white)
-![JavaScript](https://img.shields.io/badge/JavaScript-ES%20Modules-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
-![Modules](https://img.shields.io/badge/3D%20Modules-18-38BDF8?style=for-the-badge)
-![Tests](https://img.shields.io/badge/Automated%20Tests-7%2F7%20Pass-22C55E?style=for-the-badge)
-![Bilingual](https://img.shields.io/badge/Language-EN%20%2F%20FR-0969DA?style=for-the-badge)
-![License](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)
+**Live demo:** https://bilallamzouak.github.io/Electro3D-Lab/
 
-</div>
+![3D lab](docs/lab-3d.png)
 
----
+## Features
 
-## Overview
+| Area | What you can do |
+|---|---|
+| **3D Lab** | 18 interactive modules: Ohm, Kirchhoff, AC power, transformers, rectifiers, DC motor, star-delta, solar PV and more. Some scenes have a clickable switch and a voltmeter |
+| **Advanced** | 13 lessons on network theorems, electronics, logic and industrial protection, most with a 3D view of the circuit |
+| **Practice and Exam** | Random exercises with mistake diagnosis, learning path, timed exam marked out of 20 with PDF result |
+| **PLC** | Ladder simulator with timers and a counter, driving an animated conveyor and water tank with hidden faults |
+| **Grafcet** | Step and transition editor with AND branches, on the same processes |
+| **IIoT** | Dashboard with trends, alarm journal and CSV export |
+| **Builder, Transient, Instruments, Troubleshoot, Tools** | Draw DC and RLC circuits, transient responses, multimeter and oscilloscope, fault scenarios, 10 calculators |
 
-**Electro3D Lab 4.2** is a zero-build, web-based interactive 3D electrical engineering laboratory built with **Three.js (PBR lighting, shadows & procedural textures)**, native **HTML5 Canvas engineering graphs**, a **Modified Nodal Analysis (MNA)** DC solver, virtual measurement instruments, troubleshooting scenarios, and validated engineering calculators — deployable directly to **GitHub Pages**.
+It also works offline and can be installed (PWA), has dark and light themes, and saves projects as JSON.
 
----
+| PLC with a simulated process | IIoT dashboard |
+|---|---|
+| ![PLC](docs/plc-process.png) | ![IIoT](docs/iiot.png) |
 
-## Workspace Views (5 Tabs)
-
-1. **3D Lab** — **18 interactive 3D modules** across Electrical Fundamentals, AC Circuits, Semiconductors & Power Electronics, Electrical Machines, Industrial Electricity, and Renewable Energy.
-2. **Transient** — Live RC Charge, RC Discharge, RL Step, and Series RLC (RK4) transient response laboratory.
-3. **Instruments** — Synchronized **Digital Multimeter** (`V`, `I`, `Ω`) and **Virtual Oscilloscope** (`CH1: V(t)`, `CH2: I(t)`, timebase & gain).
-4. **Troubleshoot** — 4 bilingual fault diagnosis scenarios with readings, hints, and interactive diagnosis quiz.
-5. **Tools** — **10 validated engineering calculators** with unit labels, warnings, and copy actions.
-
----
-
-## Key Features
-
-- **18 Interactive 3D Modules** (`js/data.js`, `js/scenes.js`, `js/charts.js`):
-  - **Fundamentals:** Ohm's Law, Power & Energy, Kirchhoff's Laws (KCL & KVL), Series & Parallel, Voltage Divider.
-  - **AC & Electromagnetism:** AC Power Triangle, Magnetism & Induction, Capacitor & RC, AC Transformer, 3-Phase Power, Series RLC Resonance.
-  - **Semiconductors & Power Electronics:** Diode & Rectifier, Full-Wave Bridge Rectifier, Capacitor Filtering, Zener Voltage Regulator.
-  - **Machines, Industrial & Renewables:** DC Motor & Back-EMF, Star–Delta Starter (Y–Δ), Solar PV & MPPT.
-- **Terminal-to-Terminal 3D Wiring**: `getTerminalWorldPosition()` routing with brass binding lugs and zero wires intersecting component bodies.
-- **Dark Mode Primary + Full Light Theme**: Deep-navy Dark theme default with a complete Light engineering theme toggle (`☾ / ☀`, persisted in `localStorage`).
-- **Simulation Controls**: `Pause / Resume` (`Space`), Speed (`0.5×`, `1×`, `2×`, `4×`), `Reset View` (`R`), `Fullscreen` (`F`), one-click Presets, and CSV export.
-- **Bilingual (EN / FR)**: Complete English and French UI, lessons, worked examples, common mistakes, quizzes, and troubleshooting scenarios.
-
----
-
-## Physics & Engineering Accuracy
-
-- **MNA DC Solver (`js/solver.js`)**: Verified nodal analysis solver (`solveDCNodal`) + complex AC impedance (`computeACImpedance`).
-- **Magnetism & Induction (`faraday`)**: Finite-solenoid equation `L = μ₀·μᵣ·N²·A / ℓ` (`μᵣ = 200`, `ℓ = 0.12 m`, `r = 0.02 m`).
-- **Voltage Divider (`voltage_divider`)**: Dynamically flags `V_out > 3.35 V` for 3.3 V microcontroller safety and documents the unloaded open-circuit assumption.
-- **AC Transformer (`transformer`)**: Explicitly modeled as an ideal transformer (`P_in = P_out`), with localized EN/FR step-up/step-down labels.
-- **Semiconductors**: Silicon diode drop (`0.7 V` half-wave / `1.4 V` full-wave bridge), capacitor ripple approximation `V_r ≈ I_dc / (2fC)`, and Zener shunt regulation check (`I_z > 0`).
-- **Machines & Renewables**: DC motor Back-EMF `E_b = V − I_a·R_a`, Star–Delta ratio `I_Δ = 3 × I_Y`, and Solar PV irradiance scaling `I_sc ∝ G`.
-
----
-
-## Run Locally, Test & Deploy
+## Run locally
 
 ```bash
-cd electro3d-lab
-
-# Run automated validation suite (requires Node.js)
-node tests/validate.mjs
-
-# Start local dev server
-python -m http.server 8000
-# Open http://localhost:8000
+python -m http.server 8000     # then open http://localhost:8000
+node tests/validate.mjs        # automated tests, Node 18+
 ```
 
-**GitHub Pages:** Push to a public repository → **Settings → Pages** → select `main` / `(root)` → **Save**.
+After editing any app file, run `node tools/build-sw.mjs` to refresh the offline cache list. A test fails if you forget.
 
----
+## Project layout
 
-## Project Structure
+| Path | Content |
+|---|---|
+| `js/` | Application: 3D scenes, solvers, and one folder per feature (`plc`, `grafcet`, `plant`, `iiot`, `exam`, `lessons`, `practice`, `i18n`) |
+| `tests/` | Automated tests for the calculation and simulation logic |
+| `vendor/` | Three.js r160 and fonts, bundled so no CDN is needed |
+| `tools/` | Service worker generator |
 
-```text
-electro3d-lab/
-├── index.html
-├── css/
-│   └── style.css
-├── js/
-│   ├── app.js              # App router, themes, i18n, search, quiz & CSV export
-│   ├── charts.js           # Native Canvas live engineering graphs (18 modules)
-│   ├── data.js             # 18 modules, quizzes, worked examples & EN/FR text
-│   ├── instruments.js      # Virtual Digital Multimeter & Oscilloscope
-│   ├── scenes.js           # Three.js PBR scenes & terminal-to-terminal wiring
-│   ├── solver.js           # MNA DC nodal solver & complex AC impedance
-│   ├── tools.js            # 10 validated engineering calculators
-│   ├── transient.js        # RC / RL / RLC (RK4) transient response lab
-│   └── troubleshooting.js  # Fault diagnosis scenarios
-├── tests/
-│   └── validate.mjs        # Automated math & solver test suite (7 tests)
-├── LICENSE
-├── PROJECT_SUMMARY.md
-└── README.md
-```
+## Limitations
 
----
+- These are teaching simulators. Do not use them to select real equipment or design real protection.
+- IIoT data comes from the simulator. No hardware or MQTT connection yet.
+- Exams are marked in the browser, so they are not tamper-proof.
+- Not yet tested on a range of real phones and GPUs.
 
-## Roadmap (Not Yet Implemented)
+See [ROADMAP.md](ROADMAP.md) for version history and next steps.
 
-- Interactive drag-and-drop 2D/3D circuit editor.
-- PDF engineering report generator.
-- Save/load/share project JSON import & export.
+## Author and license
 
----
-
-**Author:** Bilal Lamzaouak  
-**License:** [MIT](LICENSE)
+Bilal Lamzaouak. Released under the [MIT License](LICENSE). Bundled Three.js and fonts keep their own licenses.
